@@ -139,7 +139,7 @@ Existe um modelo expandido alternativo de 8 tabelas em `R/api/nfl_league.R::nfl_
 
 ### `espn_db` --- liga no ESPN Fantasy (só em `data/`, só 2026)
 
-`R/pipeline/data_pipeline_espn.R`. Um único `dm` de 15 tabelas montado de um snapshot combinado (`espn_snapshot()`) + o pool de jogadores + times NFL e calendário de jogos (`espn_pro_schedule()`, view season-level `proTeamSchedules_wl`) + pontos cedidos por posição por defesa NFL (`espn_position_vs_opponent()`).
+`R/pipeline/data_pipeline_espn.R`. Um único `dm` de 16 tabelas montado de um snapshot combinado (`espn_snapshot()`) + o pool de jogadores + times NFL e calendário de jogos (`espn_pro_schedule()`, view season-level `proTeamSchedules_wl`) + pontos cedidos por posição por defesa NFL (`espn_position_vs_opponent()`).
 
 | tabela | linhas | PK | o que é |
 |------------------|------------------|------------------|------------------|
@@ -157,6 +157,7 @@ Existe um modelo expandido alternativo de 8 tabelas em `R/api/nfl_league.R::nfl_
 | `espn_draft` | 210 | `season, overall_pick` | draft board: `round, round_pick, team_id, player_id, bid_amount, keeper, trade_locked` |
 | `espn_pro_teams` | 33 | `season, pro_team_id` | times NFL (inclui `FA`, id 0): `pro_team` (sigla), `location`, `name`, `conference` (AFC/NFC), **`bye_week`**, `dst_player_id` (id ESPN do D/ST) --- fonte do bye no motor de decisão |
 | `espn_pro_games` | 272 | `season, game_id` | calendário NFL da temporada inteira, 1 linha por jogo: `week`, `game_date` (UTC), home/away `pro_team_id` + sigla, `start_time_tbd`, `stats_official`, `valid_for_locking` |
+| `espn_player_stat_values` | ~7 500/semana fechada | `season, week, tag, timestamp, player_id, stat_id` | linha de estatística real da semana, longa: 1 linha por jogador × `stat_id` da ESPN (`value`). **Só snapshots `final`** (outras tags gravam 0 linhas). Ids usados no recap: passe 0 tentativas, 1 completos, 3 jardas, 4 TD, 20 INT; corrida 23/24/25 (tentativas/jardas/TD); recepção 53 recepções, 58 alvos, 42 jardas, 43 TD; 72 fumble perdido; K 83/84 FG feitos/tentados, 74 FG 50+, 86/87 XP; D/ST 99 sacks, 95 INT, 96 fumble recuperado, 98 safety, 94 TD, 120 pontos cedidos, 127 jardas cedidas. Conferido: `sum(value × points)` com as regras da liga reproduz `fantasy_points` de QB/RB/WR/TE/K (S1--S12). Semanas fechadas antes da tabela existir preenchidas por `backfillEspnStatValues()` a partir do cache `data/temp/espn_player_pool_*_final_*`. Sem FK (mesma ressalva de `espn_pos_vs_opponent`) |
 | `espn_pos_vs_opponent` | 192/snapshot | `season, week, tag, timestamp, position, pro_team_id` | "OPRK" da ESPN: média de pontos fantasy que cada defesa NFL (`pro_team_id`/`pro_team`) cedeu à `position` (QB/RB/WR/TE/K/D/ST) na temporada até o scrape (`average`) e o `rank` 1--32 dentro da posição --- **1 = cede menos (confronto mais difícil), 32 = cede mais**. Vem do campo top-level `positionAgainstOpponent` da view `kona_player_info`. O adversário da semana sai de `espn_pro_games` (time sem jogo na semana = bye) |
 
 **FKs:** `espn_team_standings` / `espn_rosters` / `espn_matchups` (home + away) / `espn_draft` `(season, team_id) → espn_teams`; `espn_rosters` / `espn_player_injury_status` / `espn_players_points` / `espn_draft` `(season, player_id) → espn_players`. `espn_pro_games` (home + away) `(season, pro_team_id) → espn_pro_teams`; `espn_players.pro_team_id` e `espn_pos_vs_opponent.pro_team_id` juntam com `espn_pro_teams` sem FK declarada.
@@ -214,6 +215,15 @@ sobrescreve em vez de fazer upsert.
 Os 10 mil draws individuais **não** são persistidos (spec §32) --- só mean/sd/quantis/probabilidades. `run_decision_pipeline(persist_draws = TRUE)` os devolve em memória para debug/backtest. O otimizador de lineup (`R/decision/lineup_optimizer.R`) é uma atribuição exata recursiva com branch-and-bound (sem solver LP); lê contagem de slots de `espn_roster_slots` e elegibilidade de `eligible_slot_ids` --- nada hard-coded (spec §16). `evaluate_roster()` (`R/decision/roster_evaluator.R`) é a função de valor compartilhada; M4 (`R/decision/free_agents.R`: `get_free_agents()` + `recommend_free_agents()`) a reusa para pontuar cada par DROP×ADD e M5 (`R/decision/trades.R`: `recommend_trades()`) para pontuar cada par GIVE×RECEIVE, sem simulação nova (os `draws_by_ffa` já cobrem todo jogador projetado pela FFA, não só os rosterados).
 
 **Ponte de ids ESPN → FFA** (a partir de M2, feita fresh a cada run em `R/decision/league_state.R`): 4 estratégias em cascata --- (0) arquivo manual opcional `data/decision_espn_ffa_overrides.rds` (`tibble(player_id, ffa_id)`, consultado primeiro); (1) `player_id` ESPN == `analytical_db$player_ids$espn_id`; (2) D/ST: `44000 - player_id` == `ffa_player_ids$espn_id` (offset 60000, ver `archive/R_old/import/espn_scraper.R`); (3) nome normalizado + posição único em `ffa_players`. A coluna `bridge_method` em `current_players` registra qual pegou. `run_decision_pipeline()` **falha** (spec §35) se algum starter não mapear ou não tiver forecast; bench não-mapeado é só warning. Por padrão `matchups = TRUE`, então toda run precisa de um snapshot ESPN válido para `season/week/tag`.
+
+### `recap_db` --- texto do resumo da rodada gerado por IA (só em `data/`, só 2026)
+
+`R/web/recap_ai.R::write_recap()`. Texto em português escrito pela API da Claude a partir dos números de `R/web/bundle/recap.R::build_recap()` (só nomes de time, nunca donos). Uma semana só é reescrita quando muda o hash de (versão do prompt, modelo, fatos da semana). Lido por `build_web_bundle()` e juntado aos marts `history/recap_*`.
+
+| tabela | linhas | PK | o que é |
+|------------------|------------------|------------------|------------------|
+| `recap_week_texts` | 1/semana fechada | `season, week` | `week_headline`, `week_intro`, `highlights` (um por linha), `model` (quem respondeu; pode ser o fallback de recusa), `prompt_version`, `facts_hash`, `generated_at`, `input_tokens`, `output_tokens` |
+| `recap_matchup_texts` | 7/semana fechada | `season, week, matchup_id` | `headline`, `narrative` (parágrafos separados por linha em branco). FK `(season, week) → recap_week_texts` |
 
 ### Glossário de colunas-chave
 

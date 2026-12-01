@@ -28,5 +28,20 @@ if (!all(file.exists(need))) {
                           paste(head(hit, 3), collapse = ", "))
   }
 
+  # free text (the AI recap) can mention a name inside a sentence: whole-word
+  # search for every member name / first / last name of 3+ letters
+  words <- unique(stats::na.omit(c(banned, members$first_name, members$last_name)))
+  words <- words[nchar(words) >= 3]
+  for (f in file.path(out, "history", c("recap_weeks.parquet", "recap_matchups.parquet"))) {
+    d <- as.data.frame(read_parquet(f))
+    txt <- unlist(d[intersect(c("week_headline", "week_intro", "highlights", "headline", "narrative"),
+                              names(d))], use.names = FALSE)
+    txt <- txt[!is.na(txt)]
+    hit <- words[vapply(words, \(w) any(str_detect(txt, regex(paste0("\\b\\Q", w, "\\E\\b"),
+                                                            ignore_case = TRUE))), logical(1))]
+    if (length(hit)) stop(basename(f), " AI text mentions member name(s): ",
+                          paste(head(hit, 3), collapse = ", "))
+  }
+
   cat("PASS test_privacy_public.R\n")
 }

@@ -135,7 +135,10 @@ web/
     │   ├── consensus_history.parquet
     │   ├── player_weeks.parquet
     │   ├── matchup_history.parquet
-    │   └── matchup_backtest.parquet
+    │   ├── matchup_backtest.parquet
+    │   ├── recap_weeks.parquet
+    │   ├── recap_matchups.parquet
+    │   └── recap_players.parquet
     │
     └── draft/
         └── draft.parquet
@@ -1897,6 +1900,130 @@ season + week + matchup_id
 | winner        | ESPN result: `HOME` / `AWAY` / `TIE` |
 | correct       | `predicted_winner == winner`; NA when the real result is a `TIE` |
 | home_n_missing, away_n_missing | starters with no forecast in the prediction run (counted as 0) |
+
+---
+
+# 26.6 history/recap_weeks.parquet
+
+The three `recap_*` marts feed the "Resumo da rodada" page (Liga menu). They are
+built together by `R/web/bundle/recap.R::build_recap()` (the hindsight lineup
+optimizer runs once per team-week). Every number the page shows, and every
+number sent to the AI that writes the text, comes from them.
+
+## Grain
+
+```text
+1 row = 1 closed week of the run's season
+```
+
+A week is closed once it has an ESPN snapshot tagged `final` (`.final_rosters()`,
+same rule as `history/best_lineups`). Rosters, points and stat lines all come
+from that snapshot.
+
+## Source
+
+Trophies from `recap_players` of the week (IR excluded). AI text from
+`data/recap_db.rds$recap_week_texts` (written by `R/web/recap_ai.R::write_recap()`,
+see `docs/PIPELINE_RUNBOOK.md`); NA until the text of that week exists.
+
+## Logical PK
+
+```text
+season + week
+```
+
+## Columns
+
+| column        | meaning |
+| ------------- | ------- |
+| top_player_id | starter with the most points (ties: lowest player id) |
+| top_bench_id  | bench player with the most points |
+| best_duo_team_id, best_duo_player_ids, best_duo_points | team whose two best starters scored the most together; ids as `"id1,id2"` |
+| week_headline, week_intro | AI text (pt-BR); NA when not generated |
+| highlights    | AI highlights, one per line (`\n`) |
+| ai_model      | model that answered (may be the server-side refusal fallback) |
+| ai_generated_at | when the text was written |
+
+---
+
+# 26.7 history/recap_matchups.parquet
+
+## Grain
+
+```text
+1 row = 1 matchup x 1 closed week of the run's season
+```
+
+## Source
+
+Score and result: `espn_matchups` of the week's `final` snapshot
+(`matchup_period_id == week`; a matchup missing a team - a playoff bye - is
+left out). Projection: `build_matchup_backtest()` (§26.5), left-joined so weeks
+without a pre-kickoff run keep the row with NA; win probability from that
+run's `matchup_simulations`. Bench and flow from `recap_players`. AI text from
+`data/recap_db.rds$recap_matchup_texts`.
+
+Game flow: the starters' points are summed per game window (kickoff on the US
+Eastern clock: `Qua`, `Qui`, `Sex`, `Sáb`, `Dom manhã`, `Dom 13h`, `Dom 16h`,
+`SNF`, `MNF`), cumulatively, in kickoff order. A lead change is a change in the
+sign of `home - away` after a window (0 is not a lead).
+
+## Logical PK
+
+```text
+season + week + matchup_id
+```
+
+## Columns
+
+| column        | meaning |
+| ------------- | ------- |
+| playoff_tier_type | ESPN `NONE` in the regular season, the bracket otherwise |
+| home_team_id, away_team_id, home_points, away_points, winner | ESPN result (`HOME` / `AWAY` / `TIE`) |
+| home_projected, away_projected | pre-kickoff projection of the final starters (§26.5); NA when the week has no pre-kickoff run |
+| home_win_probability, away_win_probability | that run's Monte Carlo win probability |
+| home_optimal, away_optimal | points of the best legal lineup from the week's roster, knowing the real points |
+| home_bench_left, away_bench_left | `optimal - points`, never below 0 |
+| lead_changes  | lead changes across the game windows |
+| largest_lead, largest_lead_team_id, largest_lead_window | biggest margin after any window, who had it and when |
+| winner_max_deficit | the winner's biggest deficit after a window (0 = led or tied throughout; NA on a tie) |
+| headline, narrative | AI text (pt-BR); `narrative` paragraphs separated by a blank line. NA when not generated |
+
+---
+
+# 26.8 history/recap_players.parquet
+
+## Grain
+
+```text
+1 row = 1 rostered player (IR excluded) x 1 closed week of the run's season
+```
+
+## Source
+
+`espn_rosters` of the week's `final` snapshot, joined to `espn_players_points`
+of the same snapshot (`stat_source_id == 0`, `stat_split_type_id == 1`; no row =
+0 points) and to `espn_player_stat_values` of the same snapshot for the stat
+line. The player's NFL team that week is the points record's `pro_team_id`
+(else the roster's `pro_team`), its kickoff from `espn_pro_games`.
+
+## Logical PK
+
+```text
+season + week + team_id + player_id
+```
+
+## Columns
+
+| column        | meaning |
+| ------------- | ------- |
+| matchup_id    | the team's matchup of the week (NA on a bye) |
+| lineup_slot, lineup_slot_id, is_starter | slot the player was locked into (`BE` = bench) |
+| points        | ESPN fantasy points of the week |
+| stat_line     | real stats in pt-BR, e.g. `21/31 passes, 325 jds, 4 TD, 1 INT; 4 corridas, 9 jds`, `FG 3/4 (1 de 50+); XP 2/2`, `6 sacks, 1 INT, 13 pts sofridos`. Display only; NA when ESPN has no stat line |
+| is_optimal    | in the hindsight optimal lineup |
+| no_game       | the player's NFL team had no game that week (bye, or no team) |
+| window, window_order | game window of the player's kickoff and its order in the week |
 
 ---
 

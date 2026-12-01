@@ -29,9 +29,12 @@ the project root**. Open `DudesApp.Rproj` in RStudio or `setwd()` there first.
   (`.season`, `.week`, `.tag`), then `source("R/pipeline/data_pipeline.R")`. It runs
   the whole journey in sequence: `importFfa()` (scrapes `ffanalytics`, upserts
   `data/ffa_db.rds`) → `importEspn()` (pulls one ESPN snapshot + player pool via
-  `R/api/espn_fantasy_client.R`, upserts `data/espn_db.rds`, 15 `espn_*` tables) →
+  `R/api/espn_fantasy_client.R`, upserts `data/espn_db.rds`, 16 `espn_*` tables) →
   `run_decision_pipeline()` (the Monte-Carlo decision engine, `R/decision/`, writes
-  `data/decision_db.rds`) → `build_web_bundle()` (Parquet + `manifest.json` under
+  `data/decision_db.rds`) → `write_recap()` (AI-written Portuguese recap of closed
+  weeks via the Claude API, `R/web/recap_ai.R`, writes `data/recap_db.rds`; only
+  weeks whose numbers changed call the API, and it never stops the run) →
+  `build_web_bundle()` (Parquet + `manifest.json` under
   `web/data/`) → `quarto publish gh-pages web` (skip with `.publish <- FALSE`). Full
   detail and expected output: `docs/PIPELINE_RUNBOOK.md`.
 - To re-run just the decision engine over snapshots already ingested (no re-scrape):
@@ -87,12 +90,13 @@ scrape+API       orchestrate           dm databases       Monte-Carlo           
   `*_old.R` scratch siblings live in `archive/R/pipeline/` — do not run them.
 - **`data/*_db.rds`** — each file is a single `dm` object (a set of related tables
   with keys), not a plain data frame. Load with `readRDS()`, access tables as
-  `db$table_name`. Live tables: `ffa_db`, `espn_db` (15 `espn_*` tables),
+  `db$table_name`. Live tables: `ffa_db`, `espn_db` (16 `espn_*` tables),
   `analytical_db` (historical projection-vs-actual residuals, feeds the decision
-  engine's Monte Carlo — rebuilt rarely, not part of the weekly cycle), and
+  engine's Monte Carlo — rebuilt rarely, not part of the weekly cycle),
   `decision_db` (9 tables: forecasts, recommendations, and the `current_players` /
   `free_agents` inputs the web bundle reads; one `run_id` per pipeline run,
-  accumulates). Dead: `nfl_teams_db`, `nfl_players_db`, `nfl_stats_db`,
+  accumulates), and `recap_db` (AI recap text per closed week and matchup,
+  written by `write_recap()`). Dead: `nfl_teams_db`, `nfl_players_db`, `nfl_stats_db`,
   `nfl_round_db`, `nfl_recap_db` (legacy NFL path), `dudes_simulation_db` ("gen-1"
   simulation, superseded). Gitignored. Older/wider copies live in `data/2023/`
   (2019–2023 snapshot) and `historic/` (2019–2025 merge, no keys) — archive only;
@@ -121,9 +125,12 @@ scrape+API       orchestrate           dm databases       Monte-Carlo           
   (and `espn_db`/`ffa_db`/`analytical_db`) and writes Parquet + `manifest.json` to
   `web/data/`. It never re-simulates or re-bridges ids: its marts reshape and
   aggregate persisted data, and the lineup optimizer runs only for the rosters,
-  best-lineup and draft marts. The static Quarto site is a JavaScript app: each
-  `web/*.qmd` is a shell calling `boot()`, and `web/js/pages/*.js` query the Parquet
-  files in the browser with DuckDB-Wasm (`web/js/data.js`).
+  best-lineup, draft and recap marts. `recap_ai.R` (not part of the bundle) is the
+  only code that calls an LLM: a plain `httr2` POST to the Claude Messages API
+  with a JSON-schema output, from the numbers `bundle/recap.R` computes. The static
+  Quarto site is a JavaScript app: each `web/*.qmd` is a shell calling `boot()`, and
+  `web/js/pages/*.js` query the Parquet files in the browser with DuckDB-Wasm
+  (`web/js/data.js`).
 - **`archive/R/transformation/`, `archive/R/snippets/simulation_machine.R`,
   `archive/R/analysis/team_optimizer.R`, `archive/R/analysis/projection_ml.R`** — the
   "gen-1" simulation/optimization approach (historical-error resampling +
@@ -157,7 +164,8 @@ to the `ffanalytics` ids the decision engine keys on is done —
 
 - `config/` and `data/` are gitignored. `config/config.yml` holds identifiers + auth
   cookies for both providers: ESPN (`ESPN_LEAGUEID`, `myTeamEspnId`, `season`, `week`,
-  `ESPN_S2`, `ESPN_SWID`) and legacy NFL (`authToken` — absent now, so the NFL
+  `ESPN_S2`, `ESPN_SWID`, optionally `ANTHROPIC_API_KEY` for the recap text - the env
+  var wins) and legacy NFL (`authToken` — absent now, so the NFL
   pipeline's `config$authToken`/`config$leagueId` read as `NULL`).
   `config/score_settings.yml` is the ffanalytics scoring ruleset;
   `config/leagues.json` is an unrelated NFL.com OpenAPI dump.

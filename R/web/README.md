@@ -36,7 +36,9 @@ a pure read of one consistent `run_id`.
 R/web/
   build_web_bundle.R      orchestrator: resolve_run(), load_sources(), write loop
   validate_web_bundle.R   build gate — stop() on any contract violation
+  recap_ai.R              write_recap(): AI recap text (Claude API) -> data/recap_db.rds
   bundle/*.R              one build_*() per mart, returns a tibble, no file I/O
+                          (recap.R's build_recap() returns the three recap marts)
   utils/
     schema.R              id -> string, NA -> NULL, no list-columns, type coercion
     parquet.R             write_mart() -> nanoparquet::write_parquet

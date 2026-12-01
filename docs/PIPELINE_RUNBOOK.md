@@ -16,6 +16,7 @@ Manual operacional curto. Para o detalhe de cada estágio, ver `README.md`; para
 1.  **Working directory = raiz do projeto.** Todo caminho no código é relativo (`./data/...`, `./R/...`, `./config/...`). Abra `DudesApp.Rproj` no RStudio ou `setwd("/Users/gsposito/Projects/football/DudesApp")` antes de qualquer coisa. Nenhum script verifica isso --- rodar da pasta errada dá erro de arquivo não encontrado.
 2.  **`config/config.yml`** com cookies ESPN válidos (`ESPN_S2`, `ESPN_SWID`, `ESPN_LEAGUEID`, `myTeamEspnId`). Os cookies expiram; se `espn_test_connection` abortar a ingestão, renove-os no navegador logado no ESPN Fantasy.
 3.  **Pacotes R:** `tidyverse`, `dm`, `glue`, `lubridate`, `ffanalytics`, `httr2`, `jsonlite`, `yaml`. Instalados ad hoc com `install.packages()` (`ffanalytics` vem do GitHub --- ver `README.md`). Para o web bundle (passo 7): `nanoparquet`, e o CLI `quarto` para renderizar/publicar o site.
+4.  **(Opcional) Chave da API da Claude** para o texto do Resumo da rodada (passo 8): `ANTHROPIC_API_KEY` no ambiente ou em `config/config.yml` (gitignored). Sem ela, o passo 8 só avisa e a página mostra os números sem o texto.
 
 ------------------------------------------------------------------------
 
@@ -42,8 +43,9 @@ source("R/pipeline/data_pipeline.R")
 
 - `importFfa()` --- scrape do `ffanalytics` (~10 sites: CBS, ESPN, FantasyPros, FFToday, FleaFlicker, FanDuel, NFL, RTSports, Walterfootball, ...), calcula as projeções de consenso com `config/score_settings.yml`, e faz upsert em `data/ffa_db.rds` (5 tabelas). Leva alguns minutos. **Falha de site é silenciosa e parcial** --- se uma fonte cair, o scrape continua sem ela; confira a contagem de `data_src` no fim.
   `config/score_settings.yml` precisa ter `kick$fg_0039: 3.0` (FG de 0–39 jardas): FFToday / FleaFlicker publicam só o total de FG e a ESPN só 0–39 / 40–49 / 50+; `.impute_k_fg()` (`R/api/ffa_projection.R`) joga esses FG em `fg_0039`. Sem a regra, o K projeta ~45% abaixo do real.
-- `importEspn()` --- um snapshot combinado da liga + o pool de jogadores via API ESPN, upsert em `data/espn_db.rds` (15 tabelas, incl. times NFL + calendário de jogos via `proTeamSchedules_wl` + rank de defesa vs posição, `espn_pos_vs_opponent`). Guarda também as projeções semanais ESPN das 3 semanas seguintes, limitadas ao fim da temporada (`docs/horizon_projections.md`). **Para com erro se `.week` não for o scoring period atual da ESPN** (`status$latestScoringPeriod`): com a semana errada a ESPN devolve, sem avisar, o lineup histórico daquela semana. A exceção é a tag `"final"`, que fecha uma semana já passada.
+- `importEspn()` --- um snapshot combinado da liga + o pool de jogadores via API ESPN, upsert em `data/espn_db.rds` (16 tabelas, incl. times NFL + calendário de jogos via `proTeamSchedules_wl` + rank de defesa vs posição, `espn_pos_vs_opponent` + a linha de estatística real de cada jogador, `espn_player_stat_values`, só na tag `"final"`). Guarda também as projeções semanais ESPN das 3 semanas seguintes, limitadas ao fim da temporada (`docs/horizon_projections.md`). **Para com erro se `.week` não for o scoring period atual da ESPN** (`status$latestScoringPeriod`): com a semana errada a ESPN devolve, sem avisar, o lineup histórico daquela semana. A exceção é a tag `"final"`, que fecha uma semana já passada.
 - `run_decision_pipeline(.season, .week, .tag)` --- passo 4 abaixo; devolve `res`.
+- `write_recap(result = res)` --- texto do Resumo da rodada pela API da Claude, só para semanas fechadas cujos números mudaram (na prática, uma chamada depois de cada `"final"`); passo 8 abaixo. Nunca para o pipeline.
 - `build_web_bundle(result = res, privacy = "public")` --- passo 7 abaixo.
 - `quarto publish gh-pages web` --- render + push para `origin/gh-pages`. Pule com `.publish <- FALSE` no bloco de parâmetros.
 
@@ -126,9 +128,9 @@ A camada web (`web/`) é um site Quarto estático: as páginas são JavaScript e
 Rscript -e 'source("R/web/build_web_bundle.R"); build_web_bundle(privacy = "public")'
 ```
 
-- `build_web_bundle()` resolve o run mais recente da última semana em `data/decision_db.rds` (ou passe `run_id = "..."`), apaga e recria `web/data/`, escreve 25 datasets `.parquet` (`runs.parquet` + subpastas `dimensions/`, `current/`, `projections/`, `history/`, `draft/`; os marts por run empilham o run mais novo de cada semana, para o seletor de semana do site) + `web/data/manifest.json`, e roda `validate_web_bundle()` como gate --- `stop()` em qualquer violação do contrato (`docs/app_web_data_contract.md`).
+- `build_web_bundle()` resolve o run mais recente da última semana em `data/decision_db.rds` (ou passe `run_id = "..."`), apaga e recria `web/data/`, escreve 28 datasets `.parquet` (`runs.parquet` + subpastas `dimensions/`, `current/`, `projections/`, `history/`, `draft/`; os marts por run empilham o run mais novo de cada semana, para o seletor de semana do site) + `web/data/manifest.json`, e roda `validate_web_bundle()` como gate --- `stop()` em qualquer violação do contrato (`docs/app_web_data_contract.md`).
 - `privacy = "public"` remove `owner_name` / ids de owner. Use para qualquer host world-readable (GitHub Pages inclusive). `privacy = "private"` (default) só para deploy que não é público.
-- Lê `data/decision_db.rds`, `data/espn_db.rds`, `data/ffa_db.rds`, `data/analytical_db.rds`. `web/data/` é gitignored; nenhum `.rds` nem cookie sai da máquina.
+- Lê `data/decision_db.rds`, `data/espn_db.rds`, `data/ffa_db.rds`, `data/analytical_db.rds` e, se existir, `data/recap_db.rds` (texto do passo 8). `web/data/` é gitignored; nenhum `.rds` nem cookie sai da máquina.
 
 Preview local e publicação:
 
@@ -139,6 +141,23 @@ quarto publish gh-pages web                     # renderiza e empurra web/_site/
 ```
 
 Detalhe de deploy (Cloudflare Pages, Netlify, S3, offline vendoring): `web/DEPLOY.md`. Layout dos builders: `R/web/README.md`.
+
+### 8. Resumo da rodada (texto por IA)
+
+Já roda dentro do passo 2, logo depois da decision engine. A página **Liga > Resumo da rodada** mostra, para cada semana fechada (com snapshot `"final"`), números calculados em `R/web/bundle/recap.R` (troféus, real x projetado, pontos no banco, placar por janela de jogo, box score com estatística real) e um texto em português escrito pela Claude a partir desses mesmos números (`R/web/recap_ai.R`).
+
+``` r
+source("R/web/recap_ai.R")
+write_recap()                          # toda semana fechada cujos números mudaram
+write_recap(weeks = 12, force = TRUE)  # reescrever uma semana
+```
+
+- Uma chamada por semana (`claude-opus-5-5`, `effort = "medium"`, saída em JSON validado). Custo esperado: ~US$ 0,15--0,30 e 1--3 min por semana. Grava em `data/recap_db.rds` depois de cada semana.
+- Idempotente: cada semana guarda o hash de (versão do prompt, modelo, números da semana) e só é reescrita quando ele muda --- semana nova, correção de estatística da ESPN, time renomeado ou prompt novo. Rodar de novo sem mudança faz 0 chamadas.
+- Só nomes de time vão para a API, nunca nomes de donos. `tests/web/test_privacy_public.R` procura nomes de membros no texto publicado.
+- Sem chave, erro HTTP, recusa ou resposta inválida: aviso, nada gravado, o pipeline segue. A página mostra os números com o aviso "Texto ainda não gerado".
+- Para publicar o texto novo sem rodar o ciclo: `build_web_bundle(privacy = "public")` + `quarto publish gh-pages web` (passo 7).
+- Semanas fechadas antes da tabela `espn_player_stat_values` existir: `backfillEspnStatValues(2026)` (`R/pipeline/data_pipeline_espn.R`) preenche a partir do cache `data/temp/`. Já rodado para as semanas 1--12 de 2026.
 
 ------------------------------------------------------------------------
 

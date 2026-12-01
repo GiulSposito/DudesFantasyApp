@@ -1,16 +1,16 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-10-21T00:41:44Z",
+  "generated_at": "2026-12-01T19:39:34Z",
   "current": {
-    "run_id": "2026-W01-final-20261020T211114",
+    "run_id": "2026-W13-preWaivers-20261201T150154",
     "season": 2026,
-    "week": 1,
-    "tag": "final",
+    "week": 13,
+    "tag": "preWaivers",
     "model_version": "player-mc-v2",
     "n_sim": 10000,
-    "created_at": "2026-10-21T00:11:17Z",
-    "ffa_timestamp": "2026-10-21T00:09:06Z",
-    "espn_timestamp": "2026-10-21T00:08:08Z"
+    "created_at": "2026-12-01T18:19:39Z",
+    "ffa_timestamp": "2026-12-01T17:59:24Z",
+    "espn_timestamp": "2026-12-01T17:58:04Z"
   },
   "datasets": {
     "runs": "runs.parquet",
@@ -37,6 +37,9 @@
     "league_ranks": "history/league_ranks.parquet",
     "best_lineups": "history/best_lineups.parquet",
     "matchup_backtest": "history/matchup_backtest.parquet",
+    "recap_weeks": "history/recap_weeks.parquet",
+    "recap_matchups": "history/recap_matchups.parquet",
+    "recap_players": "history/recap_players.parquet",
     "draft": "draft/draft.parquet"
   },
   "privacy": "public"
