@@ -194,4 +194,64 @@ e <- build_recap(src, run_early)
 stopifnot(all(sapply(e, nrow) == 0L), identical(names(e$matchups), names(rc$matchups)),
           identical(names(e$players), names(rc$players)), identical(names(e$weeks), names(rc$weeks)))
 
+# --- write_recap(): AI text, with a fake request (no network) ---------------------
+source("./R/web/recap_ai.R")
+
+src$espn_db$espn_teams <- tibble(season = 2026L, team_id = 1:4, team_name = paste("Time", 1:4),
+                                 owners = "Fulano de Tal")          # must never reach the API
+answer <- function(ids = c(1L, 2L), stop_reason = "end_turn") {
+  ans <- list(week_headline = "Rodada quente", week_intro = "Intro.", highlights = list("um", "dois"),
+              matchups = lapply(ids, \(i) list(matchup_id = i, headline = paste0("H", i),
+                                               narrative = "P1\n\nP2")))
+  list(stop_reason = stop_reason, model = "claude-opus-5-5",
+       usage = list(input_tokens = 100L, output_tokens = 50L),
+       content = list(list(type = "thinking", thinking = ""),
+                      list(type = "text", text = as.character(toJSON(ans, auto_unbox = TRUE)))))
+}
+calls <- new.env(); calls$n <- 0L
+fake <- function(resp) function(body, key) { calls$n <- calls$n + 1L; calls$body <- body; resp }
+quiet_warn <- function(expr) {   # -> the warning message, or NULL
+  msg <- NULL
+  withCallingHandlers(expr, warning = function(w) { msg <<- conditionMessage(w); invokeRestart("muffleWarning") })
+  msg
+}
+tmp <- tempfile(fileext = ".rds")
+wr  <- function(...) suppressMessages(write_recap(src = src, key = "k", db_file = tmp, ...))
+
+stopifnot(identical(wr(request = fake(answer())), 5L), calls$n == 1L, file.exists(tmp))
+body <- fromJSON(calls$body, simplifyVector = FALSE)
+stopifnot(
+  identical(body$model, "claude-opus-5-5"), identical(body$fallbacks, "default"),
+  identical(unlist(body$output_config$format$schema$required),
+            c("week_headline", "week_intro", "highlights", "matchups")),
+  grepl("<dados_da_rodada>", body$messages[[1]]$content, fixed = TRUE),
+  grepl("Time 1", calls$body, fixed = TRUE), !grepl("Fulano", calls$body, fixed = TRUE),
+  grepl("21/31 passes, 325 jds", calls$body, fixed = TRUE)
+)
+saved <- readRDS(tmp)
+stopifnot(nrow(saved$recap_week_texts) == 1L, identical(saved$recap_week_texts$highlights, "um\ndois"),
+          identical(saved$recap_matchup_texts$narrative, c("P1\n\nP2", "P1\n\nP2")))
+# the bundle joins it
+src_db <- src; src_db$recap_db <- saved
+stopifnot(identical(build_recap(src_db, run)$matchups$headline, c("H1", "H2")))
+
+# same facts + prompt + model -> no call; force -> call
+stopifnot(identical(wr(request = fake(answer())), integer()), calls$n == 1L)
+stopifnot(identical(wr(request = fake(answer()), force = TRUE), 5L), calls$n == 2L)
+
+# failures: warning, nothing saved, no error
+unlink(tmp)
+stopifnot(
+  grepl("refusal", quiet_warn(wr(request = fake(answer(stop_reason = "refusal"))))),
+  grepl("max_tokens", quiet_warn(wr(request = fake(answer(stop_reason = "max_tokens"))))),
+  grepl("matchup ids", quiet_warn(wr(request = fake(answer(ids = 1L))))),
+  grepl("HTTP 529", quiet_warn(wr(request = function(body, key) stop("HTTP 529 Overloaded")))),
+  !file.exists(tmp)
+)
+# no key -> message only, no call
+n0 <- calls$n
+stopifnot(identical(suppressMessages(write_recap(src = src, key = "", db_file = tmp,
+                                                 request = fake(answer()))), integer()),
+          calls$n == n0, !file.exists(tmp))
+
 cat("PASS test_recap.R\n")

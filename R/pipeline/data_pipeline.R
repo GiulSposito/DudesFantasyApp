@@ -4,6 +4,7 @@
 #
 #   importFfa()  + importEspn()      scrape + API, upsert data/{ffa,espn}_db.rds
 #   run_decision_pipeline()          simulation + recommendations -> data/decision_db.rds
+#   write_recap()                    AI recap text of closed weeks -> data/recap_db.rds
 #   build_web_bundle()               Parquet + manifest -> web/data/
 #   quarto publish gh-pages          render web/ and push web/_site/ to origin/gh-pages
 #
@@ -16,6 +17,7 @@ source("./R/pipeline/data_pipeline_espn.R")   # defines importEspn() + helpers
 source("./R/pipeline/data_pipeline_ffa.R")    # defines importFfa() + helpers
 source("./R/decision/decision_pipeline.R")    # defines run_decision_pipeline()
 source("./R/web/build_web_bundle.R")          # defines build_web_bundle()
+source("./R/web/recap_ai.R")                  # defines write_recap()
 
 # MASTER PARAMETERS ####
 config      <- yaml::read_yaml("./config/config.yml")
@@ -32,6 +34,11 @@ espn_db <- importEspn(config, .season, .week, .tag, .timestamp)
 
 # 2. decision engine ####
 res <- run_decision_pipeline(.season, .week, .tag)
+
+# 2b. AI recap text of the closed weeks (Resumo da rodada) ####
+# only weeks whose facts changed call the API (a new "final" week, in practice);
+# no ANTHROPIC_API_KEY or any API failure -> a warning, never a stop
+tryCatch(write_recap(result = res), error = \(e) warning(conditionMessage(e), call. = FALSE))
 
 # 3. web bundle ####
 build_web_bundle(result = res, privacy = "public")
