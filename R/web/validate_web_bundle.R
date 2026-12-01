@@ -29,6 +29,9 @@ library(jsonlite)
   "history/league_ranks.parquet"           = c("season", "week", "team_id"),
   "history/best_lineups.parquet"           = c("season", "week", "kind", "player_id"),
   "history/matchup_backtest.parquet"       = c("season", "week", "matchup_id"),
+  "history/recap_weeks.parquet"            = c("season", "week"),
+  "history/recap_matchups.parquet"         = c("season", "week", "matchup_id"),
+  "history/recap_players.parquet"          = c("season", "week", "team_id", "player_id"),
   "draft/draft.parquet"                    = c("season", "player_id")
 )
 

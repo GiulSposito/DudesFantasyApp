@@ -31,6 +31,8 @@ load_sources <- function(result = NULL) {
     espn_db       = readRDS("./data/espn_db.rds"),
     ffa_db        = readRDS("./data/ffa_db.rds"),
     analytical_db = readRDS("./data/analytical_db.rds"),
+    # AI recap text (R/web/recap_ai.R) - optional: the recap marts work without it
+    recap_db      = if (file.exists("./data/recap_db.rds")) readRDS("./data/recap_db.rds"),
     my_team_id    = as.integer(cfg$myTeamEspnId)
   )
 }
@@ -125,6 +127,11 @@ build_web_bundle <- function(run_id = NULL, result = NULL,
   put("league_ranks",       build_league_ranks(src, run),       "history/league_ranks.parquet")
   put("best_lineups",       build_best_lineups(src, run),       "history/best_lineups.parquet")
   put("matchup_backtest",   build_matchup_backtest(src, run),   "history/matchup_backtest.parquet")
+
+  rc <- build_recap(src, run)
+  put("recap_weeks",        rc$weeks,                           "history/recap_weeks.parquet")
+  put("recap_matchups",     rc$matchups,                        "history/recap_matchups.parquet")
+  put("recap_players",      rc$players,                         "history/recap_players.parquet")
 
   put("draft",              build_draft(src, run),              "draft/draft.parquet")
 
