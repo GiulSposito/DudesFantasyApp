@@ -132,6 +132,27 @@ getEspnPlayerPool <- function(client, .season, .week, .tag, .timestamp,
 
 # ---- dm builder ----------------------------------------------------------
 
+# the week's actual stat lines, long (one row per player x ESPN statId: 3 = pass
+# yds, 4 = pass TD, 24 = rush yds, 53 = receptions, 99 = D/ST sacks...). Final
+# snapshots only: the recap page is the only reader, and each capture adds ~8k
+# rows. Any other tag yields a typed empty table, so the dm shape never changes.
+.espn_stat_values <- function(stats, .season, .week, .tag, .timestamp) {
+  out <- tibble(season = integer(), week = integer(), tag = character(),
+                timestamp = .timestamp[0], player_id = integer(),
+                stat_id = integer(), value = double())
+  if (!identical(.tag, "final") || !"stats" %in% names(stats)) return(out)
+  vals <- stats |>
+    filter(scoring_period_id == .week, stat_source_id == 0L, stat_split_type_id == 1L,
+           is.na(season_id) | season_id == .season, lengths(stats) > 0L) |>
+    distinct(player_id, .keep_all = TRUE) |>
+    select(player_id, stats) |>
+    unnest_longer(stats, values_to = "value", indices_to = "stat_id") |>
+    transmute(season = as.integer(.season), week = as.integer(.week), tag = .tag,
+              timestamp = .timestamp, player_id = as.integer(player_id),
+              stat_id = as.integer(stat_id), value = unname(as.numeric(value)))
+  bind_rows(out, vals)
+}
+
 buildEspnDB <- function(snap, pool, .season, .week, .tag, .timestamp) {
 
   .season <- as.integer(.season)
@@ -257,6 +278,8 @@ buildEspnDB <- function(snap, pool, .season, .week, .tag, .timestamp) {
            stat_season, pro_team_id, fantasy_points, lineup_locked,
            player_name, position, pro_team)
 
+  espn_player_stat_values <- .espn_stat_values(pool$stats, .season, .week, .tag, .timestamp)
+
   espn_rosters <- .espn_require_rows(snap$rosters, "rosters") |>
     select(-any_of("stats_raw")) |>
     mutate(season = .season, week = .week, tag = .tag, timestamp = .timestamp) |>
@@ -296,15 +319,12 @@ buildEspnDB <- function(snap, pool, .season, .week, .tag, .timestamp) {
   # ESPN -> ffanalytics id bridge (future, out of scope): join
   # espn_players$player_id to ffa_db$ffa_player_ids$espn_id (D/ST uses the
   # 60000-offset form; see R_old/import/espn_scraper.R for the offset math).
-  #
-  # per-stat box score (future): s$stats / s$appliedStats were dropped from
-  # espn_players_points; add an `espn_player_stat_values` long table if needed.
 
   dm(
     espn_league, espn_members, espn_teams, espn_roster_slots, espn_scoring_rules,
     espn_players, espn_team_standings, espn_player_injury_status,
     espn_players_points, espn_rosters, espn_matchups, espn_draft,
-    espn_pro_teams, espn_pro_games, espn_pos_vs_opponent
+    espn_pro_teams, espn_pro_games, espn_pos_vs_opponent, espn_player_stat_values
   ) |>
     dm_add_pk(espn_league,               c(league_id, season), check = TRUE) |>
     dm_add_pk(espn_members,              member_id, check = TRUE) |>
@@ -323,6 +343,9 @@ buildEspnDB <- function(snap, pool, .season, .week, .tag, .timestamp) {
     dm_add_pk(espn_pro_games,            c(season, game_id), check = TRUE) |>
     dm_add_pk(espn_pos_vs_opponent,      c(season, week, tag, timestamp, position,
                                           pro_team_id), check = TRUE) |>
+    # no FK onto espn_players: same updateDB() seeding caveat as espn_pos_vs_opponent
+    dm_add_pk(espn_player_stat_values,   c(season, week, tag, timestamp, player_id,
+                                          stat_id), check = TRUE) |>
     dm_add_fk(espn_team_standings,       c(season, team_id),      espn_teams) |>
     dm_add_fk(espn_rosters,              c(season, team_id),      espn_teams) |>
     dm_add_fk(espn_rosters,              c(season, player_id),    espn_players) |>
@@ -336,6 +359,34 @@ buildEspnDB <- function(snap, pool, .season, .week, .tag, .timestamp) {
     # table that predates espn_pro_teams would not survive updateDB()'s upsert
     dm_add_fk(espn_pro_games,            c(season, home_pro_team_id), espn_pro_teams) |>
     dm_add_fk(espn_pro_games,            c(season, away_pro_team_id), espn_pro_teams)
+}
+
+# one-off backfill of espn_player_stat_values for weeks closed before the table
+# existed, from the cached final player pools (data/temp). Upserts ONLY this
+# table: rebuilding the whole dm from an old cache would roll the season-level
+# tables (teams, players, pro_games) back. Idempotent.
+backfillEspnStatValues <- function(.season, db_file = "./data/espn_db.rds") {
+  finals <- readRDS(db_file)$espn_rosters |>
+    filter(season == .season, tag == "final") |>
+    summarise(timestamp = max(timestamp), .by = week) |>
+    arrange(week)
+  vals <- map_dfr(seq_len(nrow(finals)), \(i) {
+    w <- finals$week[i]; ts <- finals$timestamp[i]   # db timestamp keeps its fraction
+    f <- glue("./data/temp/espn_player_pool_s{.season}w{formatC(w, width = 2, flag = '0')}",
+              "_final_{format(ts, '%Y%m%d%H%M%S')}.rds")
+    if (!file.exists(f)) {
+      warning("no cached final player pool for week ", w, ": ", f, call. = FALSE)
+      return(NULL)
+    }
+    .espn_stat_values(readRDS(f)$stats, .season, w, "final", ts)
+  })
+  if (nrow(vals) == 0L) stop("backfillEspnStatValues: nothing to backfill", call. = FALSE)
+  db <- dm(espn_player_stat_values = vals) |>
+    dm_add_pk(espn_player_stat_values, c(season, week, tag, timestamp, player_id, stat_id),
+              check = TRUE)
+  cli::cli_alert_success(glue("espn_player_stat_values: {nrow(vals)} rows, weeks ",
+                              "{paste(unique(vals$week), collapse = ', ')}"))
+  invisible(updateDB(db, db_file))
 }
 
 # ---- orchestrator ------------------------------------------------------
