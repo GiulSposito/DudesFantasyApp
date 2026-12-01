@@ -269,6 +269,27 @@ export async function getMatchupBacktest() {
             ORDER BY week, matchup_id`, "matchup_backtest");
 }
 
+// Weekly recap (history/recap_*): closed weeks of the selected season up to the
+// selected week, then one week's matchups / players. [] for bundles built
+// before the recap marts existed.
+export async function getRecapWeeks() {
+  const m = await loadManifest();
+  if (!m.datasets.recap_weeks) return [];
+  const { season, week } = state.get();
+  return q(`SELECT * FROM recap_weeks WHERE season = ${Number(season)} AND week <= ${Number(week)}
+            ORDER BY week`, "recap_weeks");
+}
+export async function getRecapMatchups(week) {
+  const { season } = state.get();
+  return q(`SELECT * FROM recap_matchups WHERE season = ${Number(season)} AND week = ${Number(week)}
+            ORDER BY matchup_id`, "recap_matchups");
+}
+export async function getRecapPlayers(week) {
+  const { season } = state.get();
+  return q(`SELECT * FROM recap_players WHERE season = ${Number(season)} AND week = ${Number(week)}
+            ORDER BY team_id, is_starter DESC, lineup_slot_id, points DESC`, "recap_players");
+}
+
 // Draft value of the selected season: every drafted player plus the undrafted
 // ones who scored. [] for bundles built before the draft mart existed.
 export async function getDraft() {

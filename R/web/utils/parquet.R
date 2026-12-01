@@ -28,6 +28,11 @@ write_mart <- function(df, rel_path) {
 
   out <- file.path(.bundle_output_dir(), rel_path)
   dir.create(dirname(out), recursive = TRUE, showWarnings = FALSE)
-  nanoparquet::write_parquet(as.data.frame(df), out)
+  # nanoparquet gives an all-NA column (e.g. a timestamp nobody filled yet) an
+  # empty dictionary, which DuckDB-Wasm rejects ("cannot have dictionary offsets
+  # without seeing a non-empty dictionary first"): write those columns PLAIN
+  na_cols <- names(df)[vapply(df, \(x) length(x) > 0L && all(is.na(x)), logical(1))]
+  enc <- if (length(na_cols) > 0L) setNames(rep("PLAIN", length(na_cols)), na_cols)
+  nanoparquet::write_parquet(as.data.frame(df), out, encoding = enc)
   rel_path
 }

@@ -1,0 +1,12 @@
+---
+title: "Resumo da rodada"
+---
+
+::: {#app}
+Carregando…
+:::
+
+<script type="module">
+import { boot } from "./js/app.js";
+boot("recap");
+</script>
