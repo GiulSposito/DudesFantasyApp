@@ -16,7 +16,7 @@ Manual operacional curto. Para o detalhe de cada estágio, ver `README.md`; para
 1.  **Working directory = raiz do projeto.** Todo caminho no código é relativo (`./data/...`, `./R/...`, `./config/...`). Abra `DudesApp.Rproj` no RStudio ou `setwd("/Users/gsposito/Projects/football/DudesApp")` antes de qualquer coisa. Nenhum script verifica isso --- rodar da pasta errada dá erro de arquivo não encontrado.
 2.  **`config/config.yml`** com cookies ESPN válidos (`ESPN_S2`, `ESPN_SWID`, `ESPN_LEAGUEID`, `myTeamEspnId`). Os cookies expiram; se `espn_test_connection` abortar a ingestão, renove-os no navegador logado no ESPN Fantasy.
 3.  **Pacotes R:** `tidyverse`, `dm`, `glue`, `lubridate`, `ffanalytics`, `httr2`, `jsonlite`, `yaml`. Instalados ad hoc com `install.packages()` (`ffanalytics` vem do GitHub --- ver `README.md`). Para o web bundle (passo 7): `nanoparquet`, e o CLI `quarto` para renderizar/publicar o site.
-4.  **(Opcional) Chave da API da Claude** para o texto do Resumo da rodada (passo 8): `ANTHROPIC_API_KEY` no ambiente ou em `config/config.yml` (gitignored). Sem ela, o passo 8 só avisa e a página mostra os números sem o texto.
+4.  **(Opcional) Acesso à Claude** para o texto do Resumo da rodada (passo 8), um dos dois: `ANTHROPIC_API_KEY` no ambiente ou em `config/config.yml` (gitignored; cobrança na Console da API), ou o `claude` CLI (Claude Code) logado numa assinatura claude.ai: sem chave, `write_recap()` chama `claude -p` e o uso conta no limite do plano. `CLAUDE_CONFIG_DIR` em `config/config.yml` fixa qual login do CLI usar (ex.: `"~/.claude-personal"`). Sem nenhum dos dois, o passo 8 só avisa e a página mostra os números sem o texto.
 
 ------------------------------------------------------------------------
 

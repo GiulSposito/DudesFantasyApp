@@ -248,10 +248,23 @@ stopifnot(
   grepl("HTTP 529", quiet_warn(wr(request = function(body, key) stop("HTTP 529 Overloaded")))),
   !file.exists(tmp)
 )
-# no key -> message only, no call
-n0 <- calls$n
-stopifnot(identical(suppressMessages(write_recap(src = src, key = "", db_file = tmp,
-                                                 request = fake(answer()))), integer()),
-          calls$n == n0, !file.exists(tmp))
+# no key and no claude CLI on PATH -> message only, no error
+stopifnot(identical(withr::with_envvar(c(PATH = ""), suppressMessages(
+  write_recap(src = src, key = "", db_file = tmp))), integer()), !file.exists(tmp))
+
+# claude CLI result (claude -p --output-format json --json-schema) -> API shape
+ans <- fromJSON(answer()$content[[2]]$text, simplifyVector = FALSE)
+cli <- as.character(toJSON(list(
+  type = "result", subtype = "success", is_error = FALSE, stop_reason = "tool_use",
+  result = "...", structured_output = ans,
+  usage = list(input_tokens = 2L, cache_creation_input_tokens = 900L,
+               cache_read_input_tokens = 100L, output_tokens = 50L),
+  modelUsage = list(`claude-opus-5-5` = list(outputTokens = 50L))), auto_unbox = TRUE))
+out <- .recap_parse(.recap_cli_resp(cli), c(1L, 2L), 1L)
+stopifnot(identical(out$week$model, "claude-opus-5-5"), out$week$input_tokens == 1002L,
+          identical(out$week$highlights, "um\ndois"), identical(out$matchups$headline, c("H1", "H2")))
+err <- tryCatch(.recap_cli_resp('{"is_error":true,"subtype":"success","result":"Usage limit reached"}'),
+                error = conditionMessage)
+stopifnot(grepl("Usage limit reached", err))
 
 cat("PASS test_recap.R\n")

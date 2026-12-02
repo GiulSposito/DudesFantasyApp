@@ -37,7 +37,7 @@ res <- run_decision_pipeline(.season, .week, .tag)
 
 # 2b. AI recap text of the closed weeks (Resumo da rodada) ####
 # only weeks whose facts changed call the API (a new "final" week, in practice);
-# no ANTHROPIC_API_KEY or any API failure -> a warning, never a stop
+# API key, else the claude CLI login; neither, or any failure -> a warning, never a stop
 tryCatch(write_recap(result = res), error = \(e) warning(conditionMessage(e), call. = FALSE))
 
 # 3. web bundle ####

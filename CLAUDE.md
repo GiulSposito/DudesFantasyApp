@@ -126,8 +126,10 @@ scrape+API       orchestrate           dm databases       Monte-Carlo           
   `web/data/`. It never re-simulates or re-bridges ids: its marts reshape and
   aggregate persisted data, and the lineup optimizer runs only for the rosters,
   best-lineup, draft and recap marts. `recap_ai.R` (not part of the bundle) is the
-  only code that calls an LLM: a plain `httr2` POST to the Claude Messages API
-  with a JSON-schema output, from the numbers `bundle/recap.R` computes. The static
+  only code that calls an LLM, with a JSON-schema output, from the numbers
+  `bundle/recap.R` computes: a plain `httr2` POST to the Claude Messages API when
+  there is an `ANTHROPIC_API_KEY`, else headless `claude -p` (Claude Code CLI, billed
+  to the claude.ai plan it is logged in with). The static
   Quarto site is a JavaScript app: each `web/*.qmd` is a shell calling `boot()`, and
   `web/js/pages/*.js` query the Parquet files in the browser with DuckDB-Wasm
   (`web/js/data.js`).
@@ -165,7 +167,7 @@ to the `ffanalytics` ids the decision engine keys on is done —
 - `config/` and `data/` are gitignored. `config/config.yml` holds identifiers + auth
   cookies for both providers: ESPN (`ESPN_LEAGUEID`, `myTeamEspnId`, `season`, `week`,
   `ESPN_S2`, `ESPN_SWID`, optionally `ANTHROPIC_API_KEY` for the recap text - the env
-  var wins) and legacy NFL (`authToken` — absent now, so the NFL
+  var wins - or `CLAUDE_CONFIG_DIR`, the `claude` CLI login the recap uses without a key) and legacy NFL (`authToken` — absent now, so the NFL
   pipeline's `config$authToken`/`config$leagueId` read as `NULL`).
   `config/score_settings.yml` is the ffanalytics scoring ruleset;
   `config/leagues.json` is an unrelated NFL.com OpenAPI dump.
