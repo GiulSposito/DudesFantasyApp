@@ -1,16 +1,16 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-04T12:26:36Z",
+  "generated_at": "2026-12-06T15:36:07Z",
   "current": {
-    "run_id": "2026-W13-posTNF-20261204T091709",
+    "run_id": "2026-W13-preSundayGames-20261206T123048",
     "season": 2026,
     "week": 13,
-    "tag": "posTNF",
+    "tag": "preSundayGames",
     "model_version": "player-mc-v2",
     "n_sim": 10000,
-    "created_at": "2026-12-04T12:26:07Z",
-    "ffa_timestamp": "2026-12-04T12:14:20Z",
-    "espn_timestamp": "2026-12-04T12:12:09Z"
+    "created_at": "2026-12-06T15:35:46Z",
+    "ffa_timestamp": "2026-12-06T15:29:02Z",
+    "espn_timestamp": "2026-12-06T15:26:56Z"
   },
   "datasets": {
     "runs": "runs.parquet",
