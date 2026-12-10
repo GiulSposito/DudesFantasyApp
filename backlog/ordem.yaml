@@ -1,0 +1,28 @@
+perfil_alvo: R1
+itens:
+- id: S001
+  porque: "As decisões pendentes (ordem das trocas, padrões, nome da versão clássica) podem mudar o escopo de vários itens; uma semana de uso as fecha antes de construir em cima."
+- id: S002
+  porque: "Sem o inventário de capacidades por página não dá para afirmar que a virada não perde nada; ele confirma o tamanho das lacunas de S007 e S008."
+- id: S003
+  porque: "Uma regressão de navegador automatizada protege os cenários que o protótipo já atende enquanto os próximos itens mexem no shell e nas visões."
+- id: S004
+  porque: "A rodada em andamento é o único estado da semana nunca exercitado com dados reais, e mostrar ação travada como executável seria um erro de integridade."
+- id: S005
+  porque: "Erro de carga confundido com \"nenhuma ação\" faz o gerente decidir errado; integridade vem antes das análises que faltam."
+- id: S006
+  porque: "Pequeno e decidido em S001, alinha a fila e o mercado ao critério escolhido antes de virar o padrão."
+- id: S007
+  porque: "O mapa e a matriz de waivers existem hoje e ficariam sem destino; fecham G02 para Waivers."
+- id: S008
+  porque: "O mapa de trocas e o equilíbrio existem hoje e ficariam sem destino; fecham G02 para Trocas."
+- id: S009
+  porque: "Celular e teclado são critérios do documento e o topo hoje ocupa meia tela no celular; precisa estar resolvido antes de ser a página inicial."
+- id: S010
+  porque: "A Semana carrega a liga inteira na abertura; medir contra o painel atual evita virar o padrão com uma regressão de tempo."
+- id: S011
+  porque: "Walking skeleton da virada: depois dos cenários essenciais de J01, o site novo passa a abrir na página inicial com a versão clássica de reserva."
+- id: S012
+  porque: "Fecha R1: links antigos com parâmetros levam ao destino equivalente sem perder o contexto."
+- id: S013
+  porque: "R2 só depois de algumas semanas sem uso da versão clássica; remove código duplicado e o risco de duas versões divergirem."
