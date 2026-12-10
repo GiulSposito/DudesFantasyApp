@@ -13,7 +13,7 @@ import { loadLeague, openComparator } from "./explorer.js";
 import { normalize, groupAcquisitions, conflictsOf, roundPhase, seatStatus } from "./opportunities.js";
 
 const id = (x) => (x == null ? null : String(x));
-const POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
+const POSITIONS = ["ALL", "QB", "RB", "WR", "RB/WR", "TE", "K", "DST"];   // "RB/WR" = either
 const OBJECTIVES = {
   vencer: { label: "Vencer esta semana", h: "week", sub: "maior ganho na semana atual" },
   elenco: { label: "Melhorar meu elenco", h: "horizon", sub: "maior ganho somado nesta e nas próximas semanas" },
@@ -47,7 +47,7 @@ export async function opportunitiesView(root, params) {
 
   let opps = normalize({ waivers, trades, teamId });
   if (tipo !== "ALL") opps = opps.filter((o) => o.type === tipo);
-  if (pos !== "ALL") opps = opps.filter((o) => fmt.pos(o.in.position) === pos);
+  if (pos !== "ALL") opps = opps.filter((o) => pos.split("/").includes(fmt.pos(o.in.position)));
   if (params.partner) opps = opps.filter((o) => o.partner?.team_id === id(params.partner));
   if (obj === "lesao") opps = opps.filter((o) => riskIds.has(o.out.player_id));
   const nAll = opps.length;

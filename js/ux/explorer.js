@@ -105,7 +105,7 @@ const selected = new Map();   // player_id -> row; kept across views (doc §8.2)
 let limit = 60;
 
 const SEGS = { ALL: "Todos", MINE: "Meu elenco", FA: "Free agents", OTHERS: "Outros times" };
-const POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
+const POSITIONS = ["ALL", "QB", "RB", "WR", "RB/WR", "TE", "K", "DST"];   // "RB/WR" = either
 const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // Meu time / Elenco: the explorer pre-filtered to the managed team.
@@ -139,7 +139,7 @@ export async function explorerView(root, params, { base = ["mercado", "jogadores
     const outP = L.rosters.find((p) => p.player_id === id(params.out));
     title = `Substitutos para ${slotName}${outP ? ` (no lugar de ${outP.player_name})` : ""}: seu banco + free agents elegíveis`;
   }
-  if (pos !== "ALL") rows = rows.filter((p) => fmt.pos(p.position) === pos);
+  if (pos !== "ALL") rows = rows.filter((p) => pos.split("/").includes(fmt.pos(p.position)));
   if (params.q) rows = rows.filter((p) => fold(p.player_name).includes(fold(params.q)));
   const value = (p) => lensValue(p, lens);
   rows.sort((a, b) => value(b) - value(a));
