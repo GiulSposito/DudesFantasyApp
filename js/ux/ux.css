@@ -211,6 +211,36 @@
 
 /* ---- mobile ---------------------------------------------------------------- */
 #ux-bottom { display: none; }
+/* slot-by-slot duel on Semana / Meu confronto */
+.ux-duel__row {
+  display: grid; align-items: center; gap: var(--sp-2); padding: 6px 0; border-top: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr) 120px 48px 170px 48px 120px minmax(0, 1fr);
+}
+.ux-duel__row > * { min-width: 0; }
+.ux-duel__row--head { border-top: 0; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.ux-duel__row--head .ux-duel__p--opp { display: flex; justify-content: flex-start; }   /* row-reverse: start = right */
+.ux-duel__row--total { border-top: 1px solid var(--border); font-weight: 600; color: var(--ink-2); }
+.ux-duel__p { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ux-duel__p--opp { flex-direction: row-reverse; text-align: right; }
+.ux-duel__info { min-width: 0; }
+.ux-duel__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.ux-duel__meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ux-duel__pts { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.ux-short { display: none; }
+.ux-duel__pts--opp { text-align: left; }
+.ux-duel__pts--win { color: var(--ink); font-weight: 700; }
+.ux-duel__mid { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.ux-duel__slot { font-size: 11px; font-weight: 600; color: var(--ink-2); letter-spacing: 0.04em; }
+.ux-duel__edge { font-size: 12px; }
+.ux-duel__edge--me { color: var(--accent); }
+.ux-duel__edge--opp { color: var(--warn); }
+.ux-duel__edge--eq { color: var(--muted); }
+.ux-thermo { position: relative; display: block; width: 100%; height: 8px; border-radius: 4px; background: var(--surface-3); }
+.ux-thermo::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--muted); }
+.ux-thermo__fill { position: absolute; top: 0; bottom: 0; }
+.ux-thermo__fill--me { background: var(--accent); border-radius: 4px 0 0 4px; }
+.ux-thermo__fill--opp { background: var(--warn); border-radius: 0 4px 4px 0; }
+
 @media (max-width: 900px) {
   .ux-grid-main, .ux-sim-cols { grid-template-columns: minmax(0, 1fr); }
   .ux-objectives { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -222,6 +252,12 @@
   .ux-opp__act, .ux-opp > :nth-child(7) { grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media (max-width: 720px) {
+  .ux-duel__row { grid-template-columns: minmax(0, 1fr) 40px 64px 40px minmax(0, 1fr); gap: 6px; }
+  .ux-duel__range, .ux-duel__meta, .ux-duel__p .avatar, .ux-duel .ux-full { display: none; }
+  .ux-duel .ux-short { display: inline; }
+  .ux-duel__row--head .team-badge__name { display: none; }
+  .ux-duel__name { font-size: 12px; }
+  .ux-duel__edge { font-size: 11px; white-space: nowrap; }
   .ux-nav { display: none; }
   .ux-search__input { width: 150px; }
   #ux-bottom {
