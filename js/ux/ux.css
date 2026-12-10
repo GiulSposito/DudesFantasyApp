@@ -137,6 +137,16 @@
 .ux-lineup__row--change { background: linear-gradient(90deg, rgba(0, 255, 249, 0.06), transparent 70%); }
 .ux-lineup__slot { color: var(--muted); font-weight: 600; }
 .ux-lineup__act { text-align: right; }
+.ux-slotrow { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: var(--sp-2); }
+.ux-slotrow__slot { color: var(--muted); font-weight: 600; font-size: 12px; }
+.ux-slotrow .player-row { border-bottom: 0; }
+.ux-slotrow + .ux-slotrow { border-top: 1px solid var(--line); }
+.ux-slotrow--empty .stat__sub { color: var(--bad); }
+.ux-slotrow__div {
+  padding: 10px 0 4px; color: var(--ink-2); font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.04em; border-top: 1px solid var(--border);
+}
+.ux-slotrow--head + .ux-slotrow__div { border-top: 0; }
 .ux-need { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
 .ux-need:first-child { border-top: 0; }
 .ux-embed { margin-top: var(--sp-5); }

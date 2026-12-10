@@ -5,7 +5,8 @@ import * as data from "../data.js";
 import * as state from "../state.js";
 import * as fmt from "../format.js";
 import { el, banner, mount } from "../app.js";
-import { card, sectionLabel, statRow, statTile, deltaSpan, avatar, posBadge, statusBadge, lockBadge, playerLink } from "../components.js";
+import { card, sectionLabel, statRow, statTile, deltaSpan, avatar, posBadge, statusBadge, lockBadge, playerLink, badge,
+  playerRow, playerRowHeader } from "../components.js";
 import { heatmap } from "../charts.js";
 import { fillSeats, positionStrength } from "../trade-sim.js";
 import { link, go } from "./shell.js";
@@ -75,8 +76,25 @@ export async function lineupView(root) {
         el("span", { class: "ux-lineup__act" }, action));
     }));
 
+  // starters seat by seat, then bench and IR: one table, the bench's columns
+  const slotRow = (slot, node, cls = "") => el("div", { class: "ux-slotrow" + cls }, el("span", { class: "ux-slotrow__slot" }, slot), node);
+  const line = (p) => playerRow(p, { optimal: p.is_optimal_starter,
+    badge: recIn.has(id(p.player_id)) ? badge("↑ escalar", "start") : recOut.has(id(p.player_id)) ? badge("↓ banco", "out") : null });
+  const bench = roster.filter((p) => !p.is_starter && !p.is_ir).sort((a, b) => (b.sim_mean ?? 0) - (a.sim_mean ?? 0));
+  const ir = roster.filter((p) => p.is_ir);
+  const divider = (text) => el("div", { class: "ux-slotrow__div" }, text);
+  const rosterTable = el("div", { class: "cockpit-card cockpit-card--tight" },
+    slotRow("Slot", playerRowHeader(), " ux-slotrow--head"),
+    divider(`Titulares (${cur.filter((s) => s.player).length}/${cur.length})`),
+    ...cur.map((s) => s.player ? slotRow(s.slot, line(s.player))
+      : slotRow(s.slot, el("div", { class: "player-row" }, el("span"), el("span", { class: "stat__sub" }, "Slot vazio: conta 0 ponto")), " ux-slotrow--empty")),
+    divider(`Banco (${bench.length})`),
+    ...bench.map((p) => slotRow("BE", line(p))),
+    ir.length ? divider(`IR (${ir.length})`) : null,
+    ...ir.map((p) => slotRow("IR", line(p))));
+
   const details = el("details", { class: "ux-embed" },
-    el("summary", {}, "Banco, mudanças recomendadas e mapa de comparação ", el("span", { class: "ux-origin" }, "atual · Escalação")));
+    el("summary", {}, "Mudanças recomendadas e mapa de comparação ", el("span", { class: "ux-origin" }, "atual · Escalação")));
   const holder = el("div");
   details.append(holder);
   details.addEventListener("toggle", async () => {
@@ -92,6 +110,9 @@ export async function lineupView(root) {
     sectionLabel("Atual × recomendado, slot a slot"),
     card(table, el("div", { class: "note-inline" },
       "Ganho potencial = escalação ótima do motor menos a atual. O ganho de cada linha é o da troca de titular recomendada pelo motor que coloca aquele jogador (quem entra menos quem sai); com FLEX o ótimo é global (um titular pode só mudar de slot, \"rearranjo\"), então não some as linhas por conta própria. Slots derivados das regras da liga.")),
+    sectionLabel("Titulares e banco"),
+    rosterTable,
+    el("div", { class: "note-inline" }, "Mesmas colunas para titulares e reservas. Fundo destacado = titular na escalação ótima do motor; ↑ escalar / ↓ banco = mudanças recomendadas."),
     details);
 }
 
