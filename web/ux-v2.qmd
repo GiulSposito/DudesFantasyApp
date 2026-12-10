@@ -1,0 +1,16 @@
+---
+pagetitle: "Dudes Fantasy · protótipo UX v2"
+search: false
+---
+
+```{=html}
+<!-- Navigable prototype of docs/DudesFantasyApp-UX-Product-Redesign.md. Not in
+     the navbar; js/ux/shell.js replaces the site chrome on this page only. -->
+<link rel="stylesheet" href="js/ux/ux.css">
+<div id="app">Carregando…</div>
+<script type="module">
+import { boot } from "./js/app.js";
+// app.js imports `./pages/${name}.js`: "../ux/shell" resolves to js/ux/shell.js
+boot("../ux/shell");
+</script>
+```
