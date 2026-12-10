@@ -6,7 +6,8 @@ import * as data from "../data.js";
 import * as state from "../state.js";
 import * as fmt from "../format.js";
 import { el, banner, mount, team } from "../app.js";
-import { card, teamLogo, teamBadge, winBar, deltaSpan, bar, playerLink } from "../components.js";
+import { card, teamLogo, teamBadge, winBar, deltaSpan, bar, playerLink, avatar, rangeBar, oppLabel, statusBadge, lockBadge } from "../components.js";
+import { fillSeats } from "../trade-sim.js";
 import { href, link } from "./shell.js";
 import { loadLeague } from "./explorer.js";
 import { normalize, groupAcquisitions, roundPhase, seatStatus, buildQueue } from "./opportunities.js";
@@ -70,6 +71,86 @@ function seatGrid(seats) {
   }));
 }
 
+// both starting lineups slot by slot: best first inside a slot (RB1 vs RB1),
+// flex after the fixed positions, a thermometer of the expected-points edge
+const SLOT_ORDER = ["QB", "RB", "WR", "TE", "RB/WR", "D/ST", "K"];
+const slotRank = (s) => (SLOT_ORDER.includes(s) ? SLOT_ORDER.indexOf(s) : 99);
+function labeledSeats(roster, slots) {
+  const by = new Map();
+  for (const s of fillSeats(roster.filter((p) => p.is_starter), slots)) by.set(s.slot, [...(by.get(s.slot) ?? []), s.player]);
+  return [...by].sort(([a], [b]) => slotRank(a) - slotRank(b)).flatMap(([slot, ps]) =>
+    ps.sort((a, b) => (b?.sim_mean ?? -1) - (a?.sim_mean ?? -1))
+      .map((p, i) => ({ key: `${slot}#${i}`, label: (slot === "RB/WR" ? "FLEX" : slot) + (ps.length > 1 ? i + 1 : ""), player: p })));
+}
+
+// full text on desktop, short on a phone (CSS picks one)
+const both = (full, short) => [el("span", { class: "ux-full" }, full), el("span", { class: "ux-short" }, short)];
+const shortName = (p) => fmt.pos(p.position) === "DST" ? p.player_name.split(" ")[0]
+  : p.player_name.split(" ").slice(1).join(" ") || p.player_name;
+
+function duelPlayer(p, opp) {
+  const cls = "ux-duel__p" + (opp ? " ux-duel__p--opp" : "");
+  if (!p) return el("div", { class: cls }, el("span", { class: "stat__sub" }, "vazio · 0 pt"));
+  return playerLink(el("div", { class: cls }, avatar(p, { size: 30 }),
+    el("div", { class: "ux-duel__info" },
+      el("div", { class: "ux-duel__name", title: p.player_name }, both(p.player_name, shortName(p))),
+      el("div", { class: "stat__sub ux-duel__meta" }, fmt.nflAbbr(p.nfl_team), " ", oppLabel(p), " ",
+        p.is_locked ? lockBadge() : statusBadge(p.injury_status)))), p);
+}
+
+function thermo(edge, scale, title) {
+  const w = Math.min(50, (Math.abs(edge) / scale) * 50);
+  return el("span", { class: "ux-thermo", title },
+    w > 0 ? el("span", { class: `ux-thermo__fill ux-thermo__fill--${edge > 0 ? "me" : "opp"}`,
+      style: edge > 0 ? `right:50%;width:${w}%` : `left:50%;width:${w}%` }) : null);
+}
+
+function slotDuel(mine, theirs, slots, me, opp, phase) {
+  const a = labeledSeats(mine, slots), b = new Map(labeledSeats(theirs, slots).map((s) => [s.key, s]));
+  const rows = a.map((s) => ({ label: s.label, p: s.player, q: b.get(s.key)?.player ?? null }));
+  const pts = (x) => x?.sim_mean ?? 0;
+  const edges = rows.map((r) => pts(r.p) - pts(r.q));
+  const scale = Math.max(8, ...edges.map(Math.abs));
+  const range = (p) => el("div", { class: "ux-duel__range" },
+    !p ? null : p.is_realized ? el("span", { class: "stat__sub" }, "pontos reais") : rangeBar(p.p10, p.p50, p.p90));
+  const ptsCell = (p, win, opp) => el("div", { class: "ux-duel__pts" + (opp ? " ux-duel__pts--opp" : "") + (win ? " ux-duel__pts--win" : "") },
+    fmt.points(pts(p)));
+  const edgeTxt = (e) => el("span", { class: `num ux-duel__edge ux-duel__edge--${e > 0 ? "me" : e < 0 ? "opp" : "eq"}` },
+    e === 0 ? "=" : fmt.deltaPts(e));
+  const sumMe = rows.reduce((t, r) => t + pts(r.p), 0), sumOpp = rows.reduce((t, r) => t + pts(r.q), 0);
+  const wins = edges.filter((e) => e > 0).length, losses = edges.filter((e) => e < 0).length;
+  const unit = phase === "final" ? "pontos" : "pontos esperados";
+
+  return card(
+    el("div", { class: "ux-card-head" },
+      el("span", { class: "section-label", style: "margin:0" }, "Duelo slot a slot"),
+      el("span", { class: "stat__sub" }, `você leva vantagem em ${wins} de ${rows.length} slots · ${opp.name} em ${losses}`)),
+    el("div", { class: "ux-duel" },
+      el("div", { class: "ux-duel__row ux-duel__row--head" },
+        el("div", {}, teamBadge(team(me.id), { size: 22, strong: true })),
+        el("div", { class: "ux-duel__range" }, "P10–P90"), el("div", { class: "ux-duel__pts" }, "pts"),
+        el("div", { class: "ux-duel__mid" }, both("slot · vantagem", "slot")),
+        el("div", { class: "ux-duel__pts ux-duel__pts--opp" }, "pts"), el("div", { class: "ux-duel__range" }, "P10–P90"),
+        el("div", { class: "ux-duel__p--opp" }, teamBadge(team(opp.id), { size: 22, strong: true }))),
+      ...rows.map((r, i) => el("div", { class: "ux-duel__row" },
+        duelPlayer(r.p, false), range(r.p), ptsCell(r.p, edges[i] > 0, false),
+        el("div", { class: "ux-duel__mid" },
+          el("span", { class: "ux-duel__slot" }, r.label),
+          thermo(edges[i], scale, `${r.label}: ${fmt.deltaPts(edges[i])} para ${me.name}`),
+          edgeTxt(edges[i])),
+        ptsCell(r.q, edges[i] < 0, true), range(r.q), duelPlayer(r.q, true))),
+      el("div", { class: "ux-duel__row ux-duel__row--total" },
+        el("div", {}, both("Soma dos titulares", "Soma")), el("div", { class: "ux-duel__range" }),
+        el("div", { class: "ux-duel__pts" + (sumMe > sumOpp ? " ux-duel__pts--win" : "") }, fmt.points(sumMe)),
+        el("div", { class: "ux-duel__mid" }, edgeTxt(sumMe - sumOpp)),
+        el("div", { class: "ux-duel__pts ux-duel__pts--opp" + (sumOpp > sumMe ? " ux-duel__pts--win" : "") }, fmt.points(sumOpp)),
+        el("div", { class: "ux-duel__range" }), el("div"))),
+    el("div", { class: "note-inline" },
+      `Termômetro: diferença de ${unit} no slot, puxando para o lado mais forte (ciano = você, laranja = ${opp.name}), `,
+      `na mesma escala em todas as linhas (cheio = ${fmt.points(scale)} pts). Dentro de cada posição, melhor contra melhor. `,
+      "Faixa = P10 a P90 da simulação. A soma dos titulares pode diferir um pouco do placar esperado do motor, que vem da simulação do confronto."));
+}
+
 export async function myMatchup(root) {
   const { teamId, runId, bundle, week } = state.get();
   const [L, my, ev, waivers, trades, lineupRecs, roster] = await Promise.all([
@@ -83,6 +164,7 @@ export async function myMatchup(root) {
     p10: my[`${s}_p10`], p90: my[`${s}_p90`], win: my[`${s}_win_probability`],
     locked: my[`${s}_locked_starters`], total: my[`${s}_total_starters`] });
   const me = pick(iAmHome ? "home" : "away"), opp = pick(iAmHome ? "away" : "home");
+  const oppRoster = await data.getRoster(opp.id);
   const ptsLabel = { pre: "pontos esperados", live: "realizado + previsto", final: "pontos finais" }[phase.phase];
   const edge = me.exp - opp.exp;
 
@@ -156,6 +238,7 @@ export async function myMatchup(root) {
     situation,
     phase.phase === "final" ? el("div", { class: "cockpit-banner empty", style: "margin-top:12px" },
       "Rodada encerrada. ", el("a", { href: href("semana", "destaques") }, "Ver resumo, eficiência e destaques →")) : null,
+    slotDuel(roster, oppRoster, L.slots, me, opp, phase.phase),
     el("div", { class: "ux-grid-main" }, queueCard, lineupCard),
     board);
 }
