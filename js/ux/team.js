@@ -98,7 +98,11 @@ export async function lineupView(root) {
   const holder = el("div");
   details.append(holder);
   details.addEventListener("toggle", async () => {
-    if (details.open && !holder.childElementCount) (await import("../pages/lineup.js")).render(holder);
+    if (!details.open || holder.childElementCount) return;
+    await (await import("../pages/lineup.js")).render(holder);
+    // starters / bench / IR are already in the table above: drop them from the embed
+    for (const label of [...holder.querySelectorAll(":scope > .section-label")])
+      if (/^(Titulares|Banco|IR) \(/.test(label.textContent)) { label.nextElementSibling?.remove(); label.remove(); }
   });
 
   mount(root,
