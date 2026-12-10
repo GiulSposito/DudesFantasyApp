@@ -137,6 +137,14 @@ select_espn_snapshot <- function(espn_db, season, week, tag) {
               target_week = as.integer(week),
               projection  = coalesce(fantasy_points, 0))
 
+  # players ESPN projects at exactly 0 this week in THIS snapshot (an NA or absent
+  # projection does not count): not expected to play, whatever injury_status says
+  zero_proj_ids <- espn_db$espn_players_points |>
+    filter(season == !!season, timestamp == ts, week == !!week,
+           stat_source_id == 1L, stat_split_type_id == 1L, fantasy_points == 0) |>
+    pull(player_id) |>
+    as.integer()
+
   list(
     rosters      = rosters,
     matchups     = matchups,
@@ -144,6 +152,7 @@ select_espn_snapshot <- function(espn_db, season, week, tag) {
     realized     = realized,
     bye_teams    = bye_teams,
     horizon      = horizon,
+    zero_proj_ids = zero_proj_ids,
     roster_slots = espn_db$espn_roster_slots |> filter(season == !!season),
     teams        = espn_db$espn_teams |> filter(season == !!season),
     # the fantasy-relevant player universe (free agents = players - rosters), spec 13.

@@ -71,6 +71,16 @@ stopifnot(
   identical(es$horizon$projection, c(3, 0, 0)),          # ts3 only; NA -> 0
   identical(es$bye_teams, character())
 )
+# zero_proj_ids: this snapshot's weekly projection for this week, exactly 0
+zp <- function(ts, pid, val, wk = 6L, ...) mutate(pts(ts, 6L, wk, val, ...), player_id = pid)
+db_z <- espn_db
+db_z$espn_players_points <- bind_rows(
+  zp(t3, 1L, 0), zp(t3, 2L, 5), zp(t3, 3L, NA),            # only 1 is out
+  zp(t2, 2L, 0), zp(t3, 2L, 0, wk = 7L),                   # older snapshot / next week
+  zp(t3, 2L, 0, src = 0L), zp(t3, 2L, 0, split = 0L)       # actual / not weekly
+)
+stopifnot(identical(select_espn_snapshot(db_z, 2025, 6, "preview")$zero_proj_ids, 1L))
+
 # realized points: this snapshot's (ts3) actuals only; a locked player whose game
 # kicked off < 4h before the snapshot keeps NA points (partial, not final)
 act <- function(ts, pid, team, val) tibble(season = 2025L, week = 6L, tag = "preview",

@@ -108,7 +108,7 @@ source("tests/run_all.R")
 
 31 arquivos `stopifnot` (15 em `tests/decision/`, 16 em `tests/web/`). `run_all.R` para na primeira falha. Verificado em 2026-11-06: 30/31 `PASS`.
 
-**Falha conhecida:** `test_pipeline_integration.R` roda contra os `.rds` reais com contagens hardcoded para `2026 / w1 / "preview"` (99/149/313 por `coverage_class`). O snapshot ESPN dessa tag foi recapturado em 2026-10-20, já com pontos reais, e hoje a run dá 137/164/258, mais 2 linhas de previsão zero sem `coverage_class`. Esse é o 9º arquivo de `tests/decision/`, então a falha interrompe `run_all.R` antes dos 6 testes de decisão seguintes e de todos os testes web. Enquanto o teste não for corrigido, rode esses arquivos um a um com `source()`.
+**Falha conhecida:** `test_pipeline_integration.R` roda contra os `.rds` reais com contagens hardcoded para `2026 / w1 / "preview"` (99/149/313 por `coverage_class`). O snapshot ESPN dessa tag foi recapturado em 2026-10-20, já com pontos reais, e hoje a run dá 137/164/258, mais 3 linhas de previsão zero sem `coverage_class` (562 no total, contra as 561 esperadas). Esse é o 9º arquivo de `tests/decision/`, então a falha interrompe `run_all.R` antes dos 6 testes de decisão seguintes e de todos os testes web. Enquanto o teste não for corrigido, rode esses arquivos um a um com `source()`.
 
 Lógica JS do site (ambos `PASS` em 2026-11-06):
 

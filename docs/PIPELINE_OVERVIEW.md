@@ -163,10 +163,12 @@ tratem "jogo já decidido" corretamente sem lógica especial em cada um.
 
 **Previsão zero.** As fontes FFA param de listar quem não deve jogar, em
 vez de projetar 0. Jogador em elenco com status diferente de `ACTIVE`,
-em bye ou sem time na NFL, e free agent em bye, recebe uma linha
+em bye, sem time na NFL ou com projeção 0 da própria ESPN na semana (QB
+barrado continua `ACTIVE`), e free agent em bye, recebe uma linha
 degenerada em 0, para não quebrar `check_starters_have_forecast()` nem
-sumir do pool de waivers. Titular `ACTIVE` com jogo e sem projeção
-continua sendo erro de dados.
+sumir do pool de waivers. Se ele jogou e pontuou, valem os pontos reais.
+Titular `ACTIVE` projetado pela ESPN e ausente das fontes FFA continua
+sendo erro de dados.
 
 ------------------------------------------------------------------------
 

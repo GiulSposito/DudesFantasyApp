@@ -86,7 +86,48 @@ run_decision_pipeline <- function(season, week, tag,
   # ponytail: revisit if this ever fires
   stopifnot(!anyDuplicated(sims$ffa_id))
 
-  # --- Phase 3b: realized-points folding --------------------------------
+  # --- Phase 3b: ruled-out / bye rostered players ---------------------------
+  # FFA sources stop listing a player once they expect him not to play (IR /
+  # OUT / suspended, but also DOUBTFUL and some QUESTIONABLE late in the week)
+  # or his team is on bye, instead of projecting 0, so a rostered starter in
+  # that state has no forecast and would trip check_starters_have_forecast().
+  # Any non-ACTIVE ESPN status / bye / no NFL team (pro_team "FA": released,
+  # ESPN still says ACTIVE) makes 0 the right forecast: add a degenerate
+  # all-zero row. So does ESPN itself projecting exactly 0 this week: a benched
+  # QB (or one ruled out before ESPN flips the status) stays ACTIVE. Only these
+  # cases - an ACTIVE starter with a game, projected by ESPN and missing from
+  # FFA, is still a data problem.
+  # Runs before the realized-points folding so that one of these players who
+  # did play and score gets his real points instead of 0.
+  # Free agents on bye get the same zero row (docs/horizon_projections.md): 0
+  # this week, but their W1..W3 value makes them "hold" candidates, and without
+  # a forecast get_free_agents() would drop them from the waiver pool.
+  out_ids <- espn_snap$injury |>
+    filter(injury_status != "ACTIVE") |>
+    pull(player_id)
+  fa_bye <- pool_bridged |>
+    filter(pro_team %in% espn_snap$bye_teams, !player_id %in% bridged$player_id) |>
+    mutate(week = as.integer(.env$week), tag = .env$tag)   # espn_players has no week/tag
+  ruled_out <- bind_rows(
+    bridged |>
+      filter(player_id %in% c(out_ids, espn_snap$zero_proj_ids) |
+               pro_team %in% c(espn_snap$bye_teams, "FA")),
+    fa_bye
+  ) |>
+    filter(!is.na(ffa_id), !ffa_id %in% sims$ffa_id) |>
+    distinct(ffa_id, .keep_all = TRUE)                    # rostered rows (bound first) win
+  if (nrow(ruled_out) > 0L) {
+    sims <- bind_rows(sims, ruled_out |> transmute(
+      season, week, tag, ffa_id, espn_id = player_id, pos = .norm_pos(position),
+      n_sources = 0L, projection = 0, draws = list(rep(0, n_sim))
+    ))
+    is_fa <- ruled_out$player_id %in% fa_bye$player_id
+    message(glue::glue("ruled-out / bye players with no projection, forecast 0: ",
+                       "{paste(ruled_out$player_name[!is_fa], collapse = ', ')}",
+                       " (+ {sum(is_fa)} free agent(s) on bye)"))
+  }
+
+  # --- Phase 3c: realized-points folding --------------------------------
   # Players whose NFL game has locked enter the Monte Carlo as a fixed value
   # (their realized points), not a projection distribution. Also barred from
   # lineup/FA/trade moves below (`locked_ffa`). No-op when nothing is locked.
@@ -110,41 +151,6 @@ run_decision_pipeline <- function(season, week, tag,
     }
   }
 
-  # --- Phase 3c: ruled-out / bye rostered players ---------------------------
-  # FFA sources stop listing a player once they expect him not to play (IR /
-  # OUT / suspended, but also DOUBTFUL and some QUESTIONABLE late in the week)
-  # or his team is on bye, instead of projecting 0, so a rostered starter in
-  # that state has no forecast and would trip check_starters_have_forecast().
-  # Any non-ACTIVE ESPN status / bye / no NFL team (pro_team "FA": released,
-  # ESPN still says ACTIVE) makes 0 the right forecast: add a degenerate
-  # all-zero row. Only these cases - an ACTIVE starter with a game
-  # and no projection is still a data problem.
-  # Free agents on bye get the same zero row (docs/horizon_projections.md): 0
-  # this week, but their W1..W3 value makes them "hold" candidates, and without
-  # a forecast get_free_agents() would drop them from the waiver pool.
-  out_ids <- espn_snap$injury |>
-    filter(injury_status != "ACTIVE") |>
-    pull(player_id)
-  fa_bye <- pool_bridged |>
-    filter(pro_team %in% espn_snap$bye_teams, !player_id %in% bridged$player_id) |>
-    mutate(week = as.integer(.env$week), tag = .env$tag)   # espn_players has no week/tag
-  ruled_out <- bind_rows(
-    bridged |>
-      filter(player_id %in% out_ids | pro_team %in% c(espn_snap$bye_teams, "FA")),
-    fa_bye
-  ) |>
-    filter(!is.na(ffa_id), !ffa_id %in% sims$ffa_id) |>
-    distinct(ffa_id, .keep_all = TRUE)                    # rostered rows (bound first) win
-  if (nrow(ruled_out) > 0L) {
-    sims <- bind_rows(sims, ruled_out |> transmute(
-      season, week, tag, ffa_id, espn_id = player_id, pos = .norm_pos(position),
-      n_sources = 0L, projection = 0, draws = list(rep(0, n_sim))
-    ))
-    is_fa <- ruled_out$player_id %in% fa_bye$player_id
-    message(glue::glue("ruled-out / bye players with no projection, forecast 0: ",
-                       "{paste(ruled_out$player_name[!is_fa], collapse = ', ')}",
-                       " (+ {sum(is_fa)} free agent(s) on bye)"))
-  }
   if (nrow(espn_snap$horizon) == 0L) {
     message("no ESPN horizon projections in this snapshot: future-week scopes are empty")
   }
