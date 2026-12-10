@@ -104,7 +104,8 @@ function rowAction(p, teamId, ctx) {
 const selected = new Map();   // player_id -> row; kept across views (doc §8.2)
 let limit = 60;
 
-const SEGS = { ALL: "Todos", MINE: "Meu elenco", FA: "Free agents", OTHERS: "Outros times" };
+// exclusive base set; "Meu elenco" is an on/off overlay on top of it (param mine=0 = off)
+const SEGS = { ALL: "Todos", FA: "Free agents", OTHERS: "Outros times" };
 const POSITIONS = ["ALL", "QB", "RB", "WR", "RB/WR", "TE", "K", "DST"];   // "RB/WR" = either
 const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -113,11 +114,12 @@ export async function rosterView(root, params) {
   return explorerView(root, { ...params, seg: "MINE" }, { base: ["time", "elenco"], lockSeg: true });
 }
 
-// params: seg (ALL|MINE|FA|OTHERS|TEAM|ALT), team, slot, out, pos, q, lens
+// params: seg (ALL|FA|OTHERS|TEAM|ALT; MINE = only mine, for Meu time), mine, team, slot, out, pos, q, lens
 export async function explorerView(root, params, { base = ["mercado", "jogadores"], lockSeg = false } = {}) {
   const { teamId } = state.get();
   const L = await loadLeague();
   const seg = params.seg || "ALL";
+  const withMine = params.mine !== "0";
   const pos = params.pos || "ALL";
   const lens = params.lens || "week";
   const set = (patch) => { limit = 60; window.location.hash = href(base[0], base[1], { ...params, ...patch }); };
@@ -125,8 +127,10 @@ export async function explorerView(root, params, { base = ["mercado", "jogadores
   let rows = [...L.rosters, ...L.fas];
   let title = null;
   if (seg === "MINE") rows = rows.filter((p) => ownerOf(p, teamId) === "MINE");
-  else if (seg === "FA") rows = rows.filter((p) => p.team_id == null);
-  else if (seg === "OTHERS") rows = rows.filter((p) => ownerOf(p, teamId) === "OTHERS");
+  else if (seg in SEGS) rows = rows.filter((p) => {
+    const o = ownerOf(p, teamId);
+    return o === "MINE" ? withMine : seg === "ALL" || o === seg;
+  });
   else if (seg === "TEAM") {
     rows = rows.filter((p) => id(p.team_id) === id(params.team));
     title = `Elenco de ${team(params.team).team_name}`;
@@ -193,7 +197,11 @@ export async function explorerView(root, params, { base = ["mercado", "jogadores
     title ? el("div", { class: "cockpit-banner empty" }, title, " · ",
       el("a", { href: href(base[0], base[1], { lens }) }, "limpar filtro")) : null,
     lockSeg ? null : el("div", { class: "toolbar" }, ...chips(Object.keys(SEGS), seg in SEGS ? seg : null,
-      (s) => set({ seg: s, team: null, slot: null, out: null }), SEGS)),
+      (s) => set({ seg: s, team: null, slot: null, out: null }), SEGS),
+      seg in SEGS ? el("span", { class: "stat__sub", style: "margin-left:8px" }, "+") : null,
+      seg in SEGS ? el("button", { class: "chip" + (withMine ? " active" : ""), "aria-pressed": String(withMine),
+        title: "Liga/desliga seus jogadores na lista, para comparar com o resto",
+        onclick: () => set({ mine: withMine ? "0" : null }) }, (withMine ? "✓ " : "") + "Meu elenco") : null),
     el("div", { class: "toolbar" }, search, ...chips(POSITIONS, pos, (p) => set({ pos: p }), { ALL: "Todas", DST: "D/ST" })),
     el("div", { class: "toolbar" }, el("span", { class: "stat__sub" }, "Perspectiva"), ...lensChips(lens, (l) => set({ lens: l }), L)),
     el("div", { class: "note-inline", style: "margin:-4px 0 8px" }, `${rows.length} jogadores · ${info.short} em ${info.unit}: ${info.note} Clique na linha para abrir a ficha.`),
