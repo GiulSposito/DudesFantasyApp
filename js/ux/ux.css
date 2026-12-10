@@ -170,7 +170,11 @@
 .ux-opp--muted { opacity: 0.7; }
 .ux-opp .num { text-align: right; }
 .ux-col-on { background: rgba(0, 255, 249, 0.06); border-radius: 6px; padding: 2px 4px; }
-.ux-opp__move { display: flex; flex-direction: column; gap: 4px; }
+.ux-opp > * { min-width: 0; }
+.ux-opp__move { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ux-opp__line { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
+.ux-opp__line > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ux-opp__partner .team-badge__name { color: var(--ink-2); }
 .ux-opp__act { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .ux-warn { color: var(--warn); }
 .ux-variants { margin-top: 6px; font-size: 12px; color: var(--muted); }
@@ -215,7 +219,7 @@
   .ux-opp > :nth-child(2) { grid-column: 1 / -1; }
   .ux-opp .num[data-label]::before { content: attr(data-label) " "; color: var(--muted); font-size: 11px; }
   .ux-opp .num { text-align: left; }
-  .ux-opp__act { grid-column: 1 / -1; justify-content: flex-start; }
+  .ux-opp__act, .ux-opp > :nth-child(7) { grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media (max-width: 720px) {
   .ux-nav { display: none; }
