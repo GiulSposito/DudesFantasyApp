@@ -37,6 +37,8 @@ website:
           - { text: "Projeções e fontes", href: projections.qmd }
           - { text: "Acerto do modelo",   href: backtest.qmd }
           - { text: "Saúde dos dados",    href: data-health.qmd }
+    right:
+      - { text: "Experimente a nova UX →", href: ux-v2.qmd, aria-label: "Abrir a nova versão do site (protótipo)" }
 
 format:
   html:

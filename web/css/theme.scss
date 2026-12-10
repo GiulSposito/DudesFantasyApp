@@ -1022,3 +1022,14 @@ table.cockpit-table th.sortable:hover { color: var(--ink-2); }
 .sim-how summary { cursor: pointer; color: var(--ink-2); }
 .sim-how ul { margin: var(--sp-2) 0 0; padding-left: 18px; }
 .sim-how li { margin: 4px 0; }
+
+// navbar shortcut to the UX v2 prototype (ux-v2.html), styled as a button
+.navbar a.nav-link[href$="ux-v2.html"] {
+  border: 1px solid rgba(0, 255, 249, 0.45);
+  border-radius: 999px;
+  padding: 4px 14px !important;
+  margin: 6px 0;
+  color: var(--accent) !important;
+  font-weight: 600;
+}
+.navbar a.nav-link[href$="ux-v2.html"]:hover { background: rgba(0, 255, 249, 0.12); }
