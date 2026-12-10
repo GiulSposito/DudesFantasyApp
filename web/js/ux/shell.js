@@ -171,8 +171,7 @@ function areaHead(r) {
     class: "ux-tab", role: "tab", href: href(r.area, t.id), "aria-selected": t.id === r.tab ? "true" : "false",
     title: t.origin.startsWith("novo") ? "Visão nova do protótipo" + (t.origin.includes("·") ? ", a partir de " + t.origin.split("· ")[1] : "")
       : `Conteúdo da página atual "${t.origin}"`,
-  }, t.label, el("span", { class: "ux-origin" + (t.origin.startsWith("novo") ? " ux-origin--new" : "") },
-    t.origin.startsWith("novo") ? "novo" : "atual")));
+  }, t.label, t.origin.startsWith("novo") ? null : el("span", { class: "ux-origin" }, "atual")));
   return el("div", { class: "ux-head" },
     el("div", { class: "ux-head__row" },
       el("h1", { class: "ux-title" }, title, el("span", { class: "ux-title__sub" }, ` · ${season}`)),
@@ -245,9 +244,8 @@ function aboutView(root) {
     card(
       el("p", {}, "Protótipo navegável do redesign descrito em ", el("code", {}, "docs/DudesFantasyApp-UX-Product-Redesign.md"),
         ". Usa os dados reais publicados nesta semana. O site atual continua igual e o protótipo não aparece no menu."),
-      el("p", {}, "Cada aba mostra a sua origem: ", el("span", { class: "ux-origin ux-origin--new" }, "novo"),
-        " é uma visão escrita para o protótipo; ", el("span", { class: "ux-origin" }, "atual"),
-        " é a página de hoje embutida como perspectiva, sem mudança.")),
+      el("p", {}, "Abas marcadas com ", el("span", { class: "ux-origin" }, "atual"),
+        " são a página de hoje embutida como perspectiva, sem mudança; as demais são visões escritas para o protótipo.")),
     sectionLabel("Para onde foi cada página"),
     rankTable(MIGRATION.map(([from, how, a, t, to]) => ({ from, how, to, a, t })), [
       { key: "from", label: "Página atual" },
