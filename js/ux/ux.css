@@ -76,7 +76,6 @@
   margin-left: 6px; padding: 0 6px; border-radius: 9999px; font-size: 10px; font-weight: 500;
   border: 1px solid var(--border); color: var(--muted); vertical-align: 1px;
 }
-.ux-origin--new { color: var(--accent); border-color: rgba(0, 255, 249, 0.35); }
 
 /* ---- buttons -------------------------------------------------------------- */
 .ux-btn {
