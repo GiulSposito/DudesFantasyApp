@@ -22,8 +22,8 @@ source("./R/web/recap_ai.R")                  # defines write_recap()
 # MASTER PARAMETERS ####
 config      <- yaml::read_yaml("./config/config.yml")
 .season     <- 2026L
-.week       <- 10L            # current week - snapshot pulled from each source
-.tag        <- "preSundayGames"      # ver docs/PIPELINE_RUNBOOK.md "Vocabulário de tag"
+.week       <- 14L            # current week - snapshot pulled from each source
+.tag        <- "posWaivers"      # ver docs/PIPELINE_RUNBOOK.md "Vocabulário de tag"
 .timestamp  <- lubridate::now()
 .scoreRules <- yaml::read_yaml("./config/score_settings.yml")
 .publish    <- TRUE          # FALSE = build the web bundle but skip the gh-pages push
