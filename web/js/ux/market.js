@@ -77,12 +77,14 @@ export async function opportunitiesView(root, params) {
     const clash = conflicts(g, v);
     const locked = [v.in, v.out].some((p) => byPid.get(p.player_id)?.is_locked);
     const simParams = { tipo: v.type, in: v.in.player_id, out: v.out.player_id };
-    const typeCell = v.type === "TRADE"
-      ? el("span", {}, badge("Troca", "accent"), el("div", { class: "stat__sub" }, teamBadge(team(v.partner.team_id), { size: 16 })))
-      : el("span", {}, badge("Waiver", "start"));
+    const typeCell = el("span", {}, v.type === "TRADE" ? badge("Troca", "accent") : badge("Waiver", "start"));
+    // label | player lines; the trade partner goes on its own line, never in the narrow type column
+    const line = (label, cls, node) => el("span", { class: "ux-opp__line" },
+      el("span", { class: `move-side__label move-side__label--${cls}` }, label), node);
     const move = el("span", { class: "ux-opp__move" },
-      el("span", {}, el("span", { class: "move-side__label move-side__label--in" }, v.type === "TRADE" ? "Receber " : "Adicionar "), playerBits(v.in)),
-      el("span", {}, el("span", { class: "move-side__label move-side__label--out" }, v.type === "TRADE" ? "Ceder " : "Dispensar "), playerBits(v.out)));
+      v.type === "TRADE" ? line("Com", "", el("span", { class: "ux-opp__partner" }, teamBadge(team(v.partner.team_id), { size: 18 }))) : null,
+      line(v.type === "TRADE" ? "Receber" : "Adicionar", "in", playerBits(v.in)),
+      line(v.type === "TRADE" ? "Ceder" : "Dispensar", "out", playerBits(v.out)));
     const restr = el("span", { class: "stat__sub" },
       v.type === "TRADE" ? el("span", {}, "aceite do parceiro · ele ", deltaSpan(v.impact.partner, "pts"),
         v.partner.isOpponent ? " · é seu adversário" : "") : "prioridade de waiver",
