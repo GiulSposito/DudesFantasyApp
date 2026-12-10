@@ -18,7 +18,7 @@ const ST = {
   q: ["!", "q", "questionável"], out: ["!", "risk", "fora do jogo"], bye: ["!", "risk", "bye: não joga"],
   empty: ["!", "risk", "slot vazio: conta 0 ponto"], locked: ["🔒", "lock", "jogo já começou"],
 };
-const ICON = { RISK: ["!", "risk"], LINEUP: ["↑", "lineup"], WAIVER: ["+", "waiver"], TRADE: ["⇄", "trade"] };
+const ICON = { RISK: ["!", "risk"], CLASH: ["×", "clash"], LINEUP: ["↑", "lineup"], WAIVER: ["+", "waiver"], TRADE: ["⇄", "trade"] };
 
 function queueItem(item, ctx) {
   const { week, last, actionable } = ctx;
@@ -32,6 +32,13 @@ function queueItem(item, ctx) {
     conseq = item.status === "q" ? "Risco de ficar com o slot sem pontuar." : "Hoje esse slot tende a marcar 0 ponto.";
     action = link("Avaliar alternativas →", "mercado", "jogadores",
       { seg: "ALT", slot: item.seat.slot_id, out: p?.player_id, pos: p ? fmt.pos(p.position) : null });
+  } else if (item.kind === "CLASH") {
+    const d = item.dst, names = item.players.map((p) => p.player_name).join(", ");
+    title = el("span", {}, "Sua defesa enfrenta seu titular: ", playerLink(el("b", {}, d.player_name), d), " × ",
+      ...item.players.flatMap((p, i) => [i ? ", " : null, playerLink(el("b", {}, p.player_name), p)]));
+    why = `${d.player_name} joga contra ${item.team}, time de ${item.players.map((p) => `${p.player_name} (${fmt.pos(p.position)})`).join(", ")}.`;
+    conseq = `Pontos que se anulam em parte: um bom jogo de ${names} tende a ser um jogo ruim para a sua D/ST, e vice-versa.`;
+    action = link("Avaliar outras D/ST →", "mercado", "jogadores", { seg: "ALT", slot: item.seat.slot_id, out: d.player_id, pos: "DST" });
   } else if (item.kind === "LINEUP") {
     title = `Ajustar a escalação (${item.n ?? "?"} mudança${item.n === 1 ? "" : "s"})`;
     why = "A escalação ótima do motor rende mais do que a atual.";
@@ -210,6 +217,7 @@ export async function myMatchup(root) {
     el("details", { class: "ux-how" }, el("summary", {}, "Como a fila é ordenada"),
       el("ol", {},
         el("li", {}, "Riscos na escalação: slot vazio, titular fora, em bye ou questionável (jogadores já travados não entram)."),
+        el("li", {}, "Conflito: sua D/ST titular joga contra o time NFL de outro titular seu (jogos já iniciados não entram)."),
         el("li", {}, "Ajuste de escalação, quando a escalação ótima do motor supera a atual."),
         el("li", {}, `Melhor waiver: ganho na S${week}; sem ganho na semana, o melhor somado até a S${last}.`),
         el("li", {}, "Melhor troca, pelo mesmo critério. Não há probabilidade de aceite."),

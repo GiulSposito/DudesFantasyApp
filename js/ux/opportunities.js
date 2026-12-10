@@ -4,6 +4,7 @@
 // Every number comes from the engine marts; nothing here invents a value.
 
 import { fillSeats } from "../trade-sim.js";
+import { pos, nflAbbr } from "../format.js";
 
 const id = (x) => (x == null ? null : String(x));
 const EPS = 0.05;   // pts below display precision: "no gain"
@@ -138,8 +139,23 @@ export function riskItems(seats) {
   return seats.filter((s) => sev[s.status]).sort((a, b) => sev[b.status] - sev[a.status]);
 }
 
+// Starting D/ST facing the NFL team of one of my other starters: the two pull
+// against each other (a good game for the player tends to cost the defense).
+// Games already started are skipped: nothing left to decide.
+export function defenseClashes(seats) {
+  const ps = seats.map((s) => s.player).filter((p) => p && !p.is_locked);
+  const team = (t) => (t && t !== "BYE" ? nflAbbr(t) : null);
+  return seats.filter((s) => s.player && !s.player.is_locked && pos(s.player.position) === "DST").flatMap((seat) => {
+    const d = seat.player, home = team(d.nfl_team), vs = team(d.opp_team);
+    const players = ps.filter((p) => p !== d && pos(p.position) !== "DST"
+      && ((vs && team(p.nfl_team) === vs) || (home && team(p.opp_team) === home)));
+    return players.length ? [{ seat, dst: d, players, team: vs ?? team(players[0].nfl_team) }] : [];
+  });
+}
+
 // The decision queue, in a fixed and explainable order (no score mixing units):
 //   1. risks (empty / out / bye / questionable starters)
+//   1b. my D/ST against one of my starters (defenseClashes)
 //   2. lineup change, when the engine's optimal lineup beats the current one
 //   3. best waiver group (this week; else the best over W0..W3)
 //   4. best trade group (this week; else the best over W0..W3)
@@ -148,6 +164,7 @@ export function riskItems(seats) {
 export function buildQueue({ seats, evaluation, waiverGroups = [], tradeGroups = [], lockedIds = new Set() }) {
   const items = [];
   for (const s of riskItems(seats)) items.push({ kind: "RISK", seat: s, player: s.player ?? null, status: s.status });
+  for (const c of defenseClashes(seats)) items.push({ kind: "CLASH", ...c });
   if (evaluation && (evaluation.delta_expected ?? 0) > EPS) {
     items.push({ kind: "LINEUP", impact: { week: evaluation.delta_expected, winPp: evaluation.delta_win_probability ?? null },
       n: evaluation.n_substitutions ?? null });

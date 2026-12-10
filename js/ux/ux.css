@@ -108,6 +108,7 @@
 .ux-queue-icon--lineup { background: rgba(40, 231, 87, 0.12); color: var(--good); }
 .ux-queue-icon--waiver { background: rgba(0, 255, 249, 0.12); color: var(--accent); }
 .ux-queue-icon--trade { background: rgba(255, 174, 88, 0.14); color: var(--warn); }
+.ux-queue-icon--clash { background: rgba(255, 174, 88, 0.14); color: var(--warn); font-weight: 700; }
 .ux-queue-title { color: var(--ink); }
 .ux-queue-conseq { margin-top: 2px; font-size: 13px; }
 .ux-queue-act { align-self: center; }
