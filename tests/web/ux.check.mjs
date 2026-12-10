@@ -2,7 +2,7 @@
 // project root:
 //   node tests/web/ux.check.mjs
 import assert from "node:assert/strict";
-import { normalize, groupAcquisitions, conflictsOf, roundPhase, seatStatus, riskItems, buildQueue }
+import { normalize, groupAcquisitions, conflictsOf, roundPhase, seatStatus, riskItems, buildQueue, defenseClashes }
   from "../../web/js/ux/opportunities.js";
 
 // ---- normalize: three engine marts -> one shape -------------------------
@@ -86,5 +86,22 @@ assert.equal(wq.group.best.out.player_id, "2");    // dropping D1 is locked -> n
 const tq = q.find((x) => x.kind === "TRADE");
 assert.equal(tq.horizon, "horizon");               // loses this week, wins over W0..W3
 assert.deepEqual(buildQueue({ seats: [], evaluation: { delta_expected: 0 } }), []);
+
+// ---- my D/ST against my own starter -------------------------------------
+const seat = (slot_id, player) => ({ slot_id, status: "ok", player });
+const dst = { player_id: "50", position: "D/ST", nfl_team: "PHI", opp_team: "TEN" };
+const qb = { player_id: "51", position: "QB", nfl_team: "TEN", opp_team: "PHI" };
+const wr = { player_id: "52", position: "WR", nfl_team: "JAC", opp_team: "JAX" };   // alias of the same team
+const k = { player_id: "53", position: "K", nfl_team: "DAL", opp_team: "NYG" };
+const cl = defenseClashes([seat(0, qb), seat(4, wr), seat(17, k), seat(16, dst)]);
+assert.equal(cl.length, 1);
+assert.deepEqual(cl[0].players.map((p) => p.player_id), ["51"]);
+assert.equal(cl[0].team, "TEN");
+assert.deepEqual(defenseClashes([seat(16, { ...dst, nfl_team: "JAX", opp_team: "SF" }), seat(4, { ...wr, nfl_team: "SFO" })])
+  .map((c) => c.team), ["SF"]);                                                    // SFO normalizes to SF
+assert.equal(defenseClashes([seat(0, { ...qb, is_locked: true }), seat(16, dst)]).length, 0);   // game started
+assert.equal(defenseClashes([seat(0, qb), seat(16, { ...dst, opp_team: "BYE", nfl_team: "ARI" })]).length, 0);
+assert.deepEqual(buildQueue({ seats: [seat(0, qb), seat(16, dst), { slot_id: 2, status: "empty", player: null }] })
+  .map((x) => x.kind), ["RISK", "CLASH"]);
 
 console.log("ux.check.mjs: ok");
