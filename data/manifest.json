@@ -1,16 +1,16 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-10T00:15:30Z",
+  "generated_at": "2026-12-11T00:28:22Z",
   "current": {
-    "run_id": "2026-W14-posWaivers-20261209T205549",
+    "run_id": "2026-W14-preTNF-20261210T212202",
     "season": 2026,
     "week": 14,
-    "tag": "posWaivers",
+    "tag": "preTNF",
     "model_version": "player-mc-v2",
     "n_sim": 10000,
-    "created_at": "2026-12-10T00:13:29Z",
-    "ffa_timestamp": "2026-12-09T23:52:17Z",
-    "espn_timestamp": "2026-12-09T23:50:04Z"
+    "created_at": "2026-12-11T00:27:53Z",
+    "ffa_timestamp": "2026-12-11T00:19:47Z",
+    "espn_timestamp": "2026-12-11T00:17:30Z"
   },
   "datasets": {
     "runs": "runs.parquet",
